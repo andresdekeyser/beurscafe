@@ -40,6 +40,7 @@ textarea{width:100%;margin-bottom:8px}
 tr.reversed{opacity:.5}.barcell{width:30%}.barcell i{display:block;height:10px;background:var(--coral);border-radius:5px}
 .kpis{display:flex;flex-wrap:wrap;gap:30px;margin:8px 0 16px}.kpis span{display:block;color:var(--muted);font-size:13px}.kpis b{font:500 30px 'DM Mono',monospace}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.stack{display:flex;flex-direction:column;gap:10px}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .modal{position:fixed;inset:0;background:#132a2f99;display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}.modal form{width:min(420px,100%);display:flex;flex-direction:column;gap:10px;margin:0}
 svg{width:100%;height:auto}svg text{font:11px 'DM Mono',monospace;fill:var(--muted)}.grid-line{stroke:var(--line)}
@@ -436,6 +437,14 @@ function demoStore(storage = globalThis.localStorage) {
     },
     signOut() {
     },
+    signInEmail() {
+    },
+    register() {
+    },
+    resetPassword() {
+    },
+    checkVerified() {
+    },
     watch(path, cb) {
       const f2 = () => cb(read()[path] ?? null);
       listeners.add(f2);
@@ -481,15 +490,17 @@ async function firebaseStore(config) {
   const listeners = /* @__PURE__ */ new Set();
   let stopRole = () => {
   };
-  A2.onAuthStateChanged(auth, (account) => {
+  auth.languageCode = "nl";
+  const follow = (account) => {
     stopRole();
     const publish = (role) => {
-      current = account ? { email: account.email.toLowerCase(), name: account.displayName || account.email, role } : null;
+      current = account ? { email: account.email.toLowerCase(), name: account.displayName || account.email, role, unverified: !account.emailVerified } : null;
       listeners.forEach((f2) => f2(current));
     };
-    if (!account) return publish(null);
+    if (!account?.emailVerified) return publish(null);
     stopRole = F.onSnapshot(ref(`staff/${account.email.toLowerCase()}`), (s2) => publish(s2.data()?.role || null), () => publish(null));
-  });
+  };
+  A2.onAuthStateChanged(auth, follow);
   let ready = false;
   const first = new Promise((resolve) => listeners.add(() => {
     if (!ready) {
@@ -507,6 +518,19 @@ async function firebaseStore(config) {
     },
     signIn: () => A2.signInWithPopup(auth, new A2.GoogleAuthProvider()),
     signOut: () => A2.signOut(auth),
+    signInEmail: (email, password) => A2.signInWithEmailAndPassword(auth, email, password),
+    async register(email, password) {
+      const { user } = await A2.createUserWithEmailAndPassword(auth, email, password);
+      await A2.sendEmailVerification(user);
+    },
+    resetPassword: (email) => A2.sendPasswordResetEmail(auth, email),
+    async checkVerified() {
+      await auth.currentUser.reload();
+      if (!auth.currentUser.emailVerified) throw new Error("Nog niet bevestigd. Klik eerst op de link in de mail.");
+      await auth.currentUser.getIdToken(true);
+      follow(auth.currentUser);
+    },
+    resendVerification: () => A2.sendEmailVerification(auth.currentUser),
     watch: (path, cb, onError) => F.onSnapshot(ref(path), (s2) => cb(s2.exists() ? s2.data() : null), onError),
     run: (work) => F.runTransaction(db, (tx) => work({
       get: async (p2) => {
@@ -795,7 +819,17 @@ function createActions(store) {
 var euro = (c2) => new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" }).format(c2 / 100);
 var time = (t2) => new Date(t2).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "medium" });
 var STATUS = { draft: "Nog niet gestart", live: "Handel is open", paused: "Handel is gepauzeerd", ended: "Avond afgesloten" };
+var AUTH_ERRORS = {
+  "auth/invalid-credential": "E-mailadres of wachtwoord klopt niet.",
+  "auth/email-already-in-use": 'Er bestaat al een account met dit adres. Meld je aan of kies "Wachtwoord vergeten".',
+  "auth/weak-password": "Kies een wachtwoord van minstens 6 tekens.",
+  "auth/invalid-email": "Dit is geen geldig e-mailadres.",
+  "auth/too-many-requests": "Te veel pogingen. Wacht even en probeer opnieuw.",
+  "auth/operation-not-allowed": "Aanmelden met e-mail staat nog uit in Firebase.",
+  "auth/popup-closed-by-user": "Het aanmeldvenster werd gesloten."
+};
 function errorText(e2) {
+  if (AUTH_ERRORS[e2?.code]) return AUTH_ERRORS[e2.code];
   if (e2?.code === "permission-denied") return "Geen toegang. Controleer je rol in Firebase.";
   if (e2?.code === "unavailable") return "Geen verbinding. Er is niets opgeslagen.";
   return e2?.message || "Er ging iets mis.";
@@ -975,14 +1009,14 @@ function Users({ store }) {
     await (role ? store.setDoc(`staff/${email}`, { role }) : store.deleteDoc(`staff/${email}`));
     reload();
   });
-  return fe`<section class="card"><h2>Wie mag wat?</h2><p class="muted">Voeg het Google-adres toe. Die persoon meldt zich daarna gewoon aan; er wordt geen e-mail verstuurd.</p>
+  return fe`<section class="card"><h2>Wie mag wat?</h2><p class="muted">Voeg het e-mailadres toe (Gmail, Outlook, …). Die persoon meldt zich daarna zelf aan op de site; vanuit dit scherm wordt geen uitnodiging verstuurd.</p>
     <form class="row wrap" onSubmit=${async (e2) => {
     e2.preventDefault();
     const form = e2.target, f2 = formValues(e2), email = f2.email.trim().toLowerCase();
     if (email === me) return;
     if (await save(email, f2.role)) form.reset();
   }}>
-      <input type="email" name="email" placeholder="naam@gmail.com" required/><select name="role"><option value="bar">Barvrijwilliger</option><option value="admin">Beheerder</option></select><button class="primary" disabled=${busy}>Toevoegen</button></form>
+      <input type="email" name="email" placeholder="naam@outlook.com" required/><select name="role"><option value="bar">Barvrijwilliger</option><option value="admin">Beheerder</option></select><button class="primary" disabled=${busy}>Toevoegen</button></form>
     ${note}${error && fe`<p class="error">${error}</p>`}
     <table><tr><th>E-mailadres</th><th>Rol</th><th></th></tr>${data?.[0]?.map((u2) => fe`<tr><td>${u2.id}</td><td>${u2.role === "admin" ? "Beheerder" : "Barvrijwilliger"}</td>
       <td>${u2.id !== me && fe`<button onClick=${() => confirm(`Toegang van ${u2.id} intrekken?`) && save(u2.id, null)}>Verwijderen</button>`}</td></tr>`)}</table></section>`;
@@ -1058,14 +1092,56 @@ function Bar({ market, actions }) {
     </div>
   </main>`;
 }
+function SignIn({ store }) {
+  const { busy, run, note } = useAction();
+  const [info, setInfo] = G("");
+  const form = Q(null);
+  const values = () => Object.fromEntries(new FormData(form.current));
+  const act = (fn, message = "") => {
+    setInfo("");
+    run(async () => {
+      await fn();
+      setInfo(message);
+    });
+  };
+  return fe`<main><div class="card narrow">
+    <h2>Aanmelden</h2>
+    <button class="primary big" disabled=${busy} onClick=${() => act(() => store.signIn())}>Aanmelden met Google</button>
+    <p class="muted">Of met e-mail (Outlook, Hotmail, school, …)</p>
+    <form class="stack" ref=${form} onSubmit=${(e2) => {
+    e2.preventDefault();
+    const f2 = values();
+    act(() => store.signInEmail(f2.email.trim(), f2.password));
+  }}>
+      <label>E-mailadres<input type="email" name="email" autocomplete="email" required/></label>
+      <label>Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="6" required/></label>
+      <button class="primary" disabled=${busy}>Aanmelden</button>
+      <button type="button" disabled=${busy} onClick=${() => {
+    if (!form.current.reportValidity()) return;
+    const f2 = values();
+    act(() => store.register(f2.email.trim(), f2.password));
+  }}>Eerste keer? Account aanmaken</button>
+      <button type="button" disabled=${busy} onClick=${() => {
+    const email = values().email.trim();
+    if (!email) return setInfo("Vul eerst je e-mailadres in.");
+    act(() => store.resetPassword(email), "Als dit adres een account heeft, krijg je een mail om je wachtwoord te kiezen.");
+  }}>Wachtwoord vergeten</button>
+    </form>
+    ${note}${info && fe`<p class="ok" role="status">${info}</p>`}
+  </div></main>`;
+}
 function Gate({ store, user, need, children }) {
   const { busy, run, note } = useAction();
   if (user === void 0) return fe`<main><p>Laden…</p></main>`;
-  if (user && need.includes(user.role)) return children;
+  if (!user) return fe`<${SignIn} store=${store}/>`;
+  if (need.includes(user.role)) return children;
   return fe`<main><div class="card narrow">
-    <h2>${user ? "Geen toegang" : "Aanmelden"}</h2>
-    <p>${user ? `${user.email} heeft hiervoor geen rechten. Vraag een beheerder om je toe te voegen.` : "Meld je aan met je Google-account."}</p>${note}
-    <button class="primary" disabled=${busy} onClick=${() => user ? store.signOut() : run(() => store.signIn())}>${user ? "Ander account" : "Aanmelden met Google"}</button>
+    <h2>${user.unverified ? "Bevestig je e-mailadres" : "Geen toegang"}</h2>
+    <p>${user.unverified ? `We hebben een mail gestuurd naar ${user.email}. Klik op de link (kijk ook bij ongewenste mail) en kom dan terug.` : `${user.email} heeft hiervoor geen rechten. Vraag een beheerder om je toe te voegen.`}</p>
+    ${note}<div class="row wrap">
+      ${user.unverified && fe`<button class="primary" disabled=${busy} onClick=${() => run(() => store.checkVerified())}>Ik heb bevestigd</button>
+        <button disabled=${busy} onClick=${() => run(() => store.resendVerification())}>Mail opnieuw sturen</button>`}
+      <button disabled=${busy} onClick=${() => store.signOut()}>Ander account</button></div>
   </div></main>`;
 }
 function App({ store }) {
@@ -1088,7 +1164,7 @@ function App({ store }) {
     <nav><a class="brand" href="#/">Kalf Beurscafé</a>
       <a class=${route === "" ? "active" : ""} href="#/">Markt</a><a class=${route === "bar" ? "active" : ""} href="#/bar">Bar</a><a class=${route === "beheer" ? "active" : ""} href="#/beheer">Beheer</a>
       ${user && !store.demo && fe`<button class="link" onClick=${() => store.signOut()}>Afmelden</button>`}</nav>
-    ${store.demo && fe`<div class="banner">Demomodus: niets wordt gedeeld met andere toestellen. Vul bovenaan in index.html je Firebase-gegevens in.</div>`}
+    ${store.demo && fe`<div class="banner">Demomodus: niets wordt gedeeld met andere toestellen. Vul <code>config.js</code> in.</div>`}
     ${failed && fe`<div class="banner bad">${failed}</div>`}
     ${crash2 && fe`<div class="crash" role="alert"><strong>MARKTCRASH −${crash2.pct}%</strong><span>${crash2.message}</span><b>${Math.ceil((crash2.until - now) / 1e3)}s</b></div>`}
     ${!market ? fe`<main><p>Markt laden…</p></main>` : route === "bar" ? fe`<${Gate} store=${store} user=${user} need=${["bar", "admin"]}><${Bar} market=${market} actions=${actions}/><//>` : route === "beheer" ? fe`<${Gate} store=${store} user=${user} need=${["admin"]}><${Admin} market=${market} actions=${actions} store=${store}/><//>` : fe`<${Market} market=${market}/>`}`;
