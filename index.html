@@ -50,14 +50,16 @@ svg{width:100%;height:auto}svg text{font:11px 'DM Mono',monospace;fill:var(--mut
 </style>
 </head>
 <body>
-  <!-- =====================================================================
-  VUL HIER JE FIREBASE-GEGEVENS IN: vervang null.
-  Voorbeeld:
-  window.FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." };
-  Zolang hier null staat, draait de site in demomodus.
-====================================================================== -->
+  <!-- Firebase-gegevens van project "beurcafe". Deze mogen publiek zijn; firestore.rules beschermt de data. -->
   <script>
-    window.FIREBASE_CONFIG = null;
+    window.FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAt0BZcM6ZTw_AkzGao_zTiqLusxaM1nCk",
+      authDomain: "beurcafe.firebaseapp.com",
+      projectId: "beurcafe",
+      storageBucket: "beurcafe.firebasestorage.app",
+      messagingSenderId: "110608568271",
+      appId: "1:110608568271:web:e8297d33c809f6af454cba"
+    };
   </script>
   <div id="app">Laden…</div>
   <script type="module">
