@@ -22,7 +22,7 @@ h1{font-size:clamp(28px,5vw,46px);margin:0}h2{font-size:19px;margin:0 0 8px}
 .narrow{max-width:420px;margin:40px auto}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.board.small{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
 .tile{display:flex;flex-direction:column;gap:2px;margin:0;text-align:left}.tile h2{margin:0}
-.emoji{font-size:30px}.cat{font-size:12px;color:var(--muted);text-transform:uppercase}
+.cat{font-size:12px;color:var(--muted);text-transform:uppercase}
 .price{font:500 clamp(28px,4vw,40px) 'DM Mono',monospace}.board.small .price{font-size:24px}
 .delta{font:500 14px 'DM Mono',monospace;color:var(--muted)}.delta.up{color:var(--teal)}.delta.down{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 13px}
@@ -475,6 +475,11 @@ function demoStore(storage = globalThis.localStorage) {
       const db = read();
       delete db[path];
       storage.setItem(KEY, JSON.stringify(db));
+    },
+    async deleteAll(name) {
+      const db = read();
+      for (const k2 of Object.keys(db)) if (k2.startsWith(`${name}/`)) delete db[k2];
+      storage.setItem(KEY, JSON.stringify(db));
     }
   };
 }
@@ -545,7 +550,16 @@ async function firebaseStore(config) {
       return (await F.getDocs(F.collection(db, name))).docs.map((d2) => ({ id: d2.id, ...d2.data() }));
     },
     setDoc: (path, value) => F.setDoc(ref(path), value),
-    deleteDoc: (path) => F.deleteDoc(ref(path))
+    deleteDoc: (path) => F.deleteDoc(ref(path)),
+    // Rechtstreeks van de server lezen en in blokken wissen (maximaal 500 per blok).
+    async deleteAll(name) {
+      const { docs } = await F.getDocsFromServer(F.collection(db, name));
+      for (let i2 = 0; i2 < docs.length; i2 += 400) {
+        const batch = F.writeBatch(db);
+        docs.slice(i2, i2 + 400).forEach((d2) => batch.delete(d2.ref));
+        await batch.commit();
+      }
+    }
   };
 }
 
@@ -705,7 +719,7 @@ function crash(market, message, now) {
   return { market: m2, changes };
 }
 function validateDrink(f2) {
-  const d2 = { name: String(f2.name || "").trim(), category: String(f2.category || "").trim(), emoji: String(f2.emoji || "🍺").trim(), base: f2.base, min: f2.min, max: f2.max };
+  const d2 = { name: String(f2.name || "").trim(), category: String(f2.category || "").trim(), base: f2.base, min: f2.min, max: f2.max };
   if (!d2.name || !d2.category) fail("Vul een naam en categorie in.");
   if (![d2.base, d2.min, d2.max].every((v2) => Number.isInteger(v2) && v2 > 0)) fail("Vul geldige prijzen in.");
   if (!(d2.min <= d2.base && d2.base <= d2.max)) fail("Zorg dat minimum ≤ startprijs ≤ maximum.");
@@ -807,6 +821,15 @@ function createActions(store) {
       logChanges(tx, res.market, "Marktcrash", res.changes, now);
       tx.set(`crashes/${newId()}`, { eventId: before.eventId, at: now, pct: res.market.crash.pct, message: res.market.crash.message, changes: res.changes, by: store.user().email });
     }),
+    // Wist alle verkopen. Drankjes, prijzen en gebruikers blijven staan.
+    async wipeSales() {
+      await store.run(async (tx) => {
+        const m2 = await readMarket(tx);
+        for (const d2 of Object.values(m2.drinks)) d2.count = 0;
+        tx.set(MARKET, { ...m2, lastSale: null, rev: m2.rev + 1 });
+      });
+      await store.deleteAll("orders");
+    },
     saveDrink: (id, fields) => change("Handmatige koerswijziging", (m2) => saveDrink(m2, id || `d${newId()}`, fields)),
     removeDrink: (id) => change("Drankje verwijderd", (m2) => removeDrink(m2, id)),
     saveSettings: (s2) => change("Instellingen", (m2) => saveSettings(m2, s2)),
@@ -893,7 +916,7 @@ function DrinkForm({ drink, actions, close }) {
   const field = (name, label, value, extra = {}) => fe`<label>${label}<input name=${name} defaultValue=${value} required ...${extra}/></label>`;
   return fe`<div class="modal"><form class="card" onSubmit=${submit}>
     <h2>${drink ? "Drankje bewerken" : "Nieuw drankje"}</h2>
-    ${field("name", "Naam", drink?.name)}${field("category", "Categorie", drink?.category ?? "Bier")}${field("emoji", "Emoji", drink?.emoji ?? "🍺")}
+    ${field("name", "Naam", drink?.name)}${field("category", "Categorie", drink?.category ?? "Bier")}
     ${field("base", "Startprijs (€)", drink ? fromCents(drink.base) : "", { inputmode: "decimal" })}
     ${field("min", "Minimumprijs (€)", drink ? fromCents(drink.min) : "", { inputmode: "decimal" })}
     ${field("max", "Maximumprijs (€)", drink ? fromCents(drink.max) : "", { inputmode: "decimal" })}
@@ -909,7 +932,7 @@ function parseImport(text) {
   }
   const list = (Array.isArray(data) ? data : data.drinks || []).filter((d2) => d2.active !== false);
   if (!list.length) throw new MarketError("Geen drankjes gevonden.");
-  return list.map((d2) => ({ name: d2.name, category: d2.category, emoji: d2.emoji, base: toCents(d2.startingPrice), min: toCents(d2.minPrice), max: toCents(d2.maxPrice) }));
+  return list.map((d2) => ({ name: d2.name, category: d2.category, base: toCents(d2.startingPrice), min: toCents(d2.minPrice), max: toCents(d2.maxPrice) }));
 }
 function Overview({ market, actions }) {
   const [editing, setEditing] = G(null), [json, setJson] = G("");
@@ -932,7 +955,7 @@ function Overview({ market, actions }) {
     </div>${note}</section>
     <section class="card"><div class="row between"><h2>Drankjes</h2><button class="primary" onClick=${() => setEditing("new")}>Drankje toevoegen</button></div>
       <div class="scroll"><table><tr><th>Drankje</th><th>Categorie</th><th>Start</th><th>Min</th><th>Max</th><th>Nu</th><th></th></tr>
-      ${drinks.map((d2) => fe`<tr key=${d2.id}><td>${d2.emoji} ${d2.name}</td><td>${d2.category}</td><td>${euro(d2.base)}</td><td>${euro(d2.min)}</td><td>${euro(d2.max)}</td><td><b>${euro(d2.price)}</b></td>
+      ${drinks.map((d2) => fe`<tr key=${d2.id}><td>${d2.name}</td><td>${d2.category}</td><td>${euro(d2.base)}</td><td>${euro(d2.min)}</td><td>${euro(d2.max)}</td><td><b>${euro(d2.price)}</b></td>
         <td><button onClick=${() => setEditing(d2)}>Bewerken</button> <button onClick=${() => confirm(`${d2.name} van het bord halen?`) && run(() => actions.removeDrink(d2.id))}>Verwijderen</button></td></tr>`)}</table></div>
       <details><summary>Drankjes overnemen van de oude site</summary>
         <p class="muted">Meld je aan op de oude site, open daar <code>/api/drinks</code> in dezelfde browser, kopieer alles en plak het hier.</p>
@@ -972,17 +995,25 @@ var rows = (orders, events) => orders.flatMap((o2) => o2.lines.map((l2) => [
   o2.reversedAt ? "teruggedraaid" : "",
   o2.by
 ]));
-function Archive({ store, tab }) {
+function Archive({ store, actions, tab }) {
   const names = tab === "koersen" ? ["events", "log"] : tab === "crashes" ? ["events", "crashes"] : ["events", "orders"];
   const { data, error, reload } = useList(store, names);
   const [eventId, setEventId] = G("");
+  const { busy, run, note } = useAction();
+  const wipe = () => {
+    if (prompt("Alle verkopen van alle avonden definitief wissen? Dit kan niet ongedaan gemaakt worden. Typ WIS om te bevestigen.")?.trim().toUpperCase() !== "WIS") return;
+    run(async () => {
+      await actions.wipeSales();
+      reload();
+    });
+  };
   if (error) return fe`<p class="error">${error} <button onClick=${reload}>Opnieuw</button></p>`;
   if (!data || data.length !== 2) return fe`<p>Laden…</p>`;
   const events = [...data[0]].sort((a2, b2) => b2.start - a2.start);
   const items = data[1].filter((x2) => !eventId || x2.eventId === eventId).sort((a2, b2) => b2.at - a2.at);
   const exportCsv = (list) => download("verkopen.csv", toCsv([["Tijd", "Avond", "Drankje", "Categorie", "Aantal", "Prijs", "Totaal", "Status", "Door"], ...rows(list, events)]));
   const toolbar = fe`<div class="row wrap">${tab !== "avonden" && fe`<select value=${eventId} onChange=${(e2) => setEventId(e2.target.value)}><option value="">Alle avonden</option>${events.map((e2) => fe`<option value=${e2.id}>${e2.name}</option>`)}</select>`}
-    <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button>`}</div>`;
+    <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button><button class="danger" disabled=${busy} onClick=${wipe}>${busy ? "Wissen…" : "Alle verkopen wissen"}</button>`}</div>${note}`;
   let body;
   if (tab === "verkopen") body = fe`<table><tr><th>Tijd</th><th>Bestelling</th><th>Totaal</th><th>Door</th></tr>${items.slice(0, 300).map((o2) => fe`<tr class=${o2.reversedAt ? "reversed" : ""}>
     <td>${time(o2.at)}</td><td>${o2.lines.map((l2) => `${l2.qty}× ${l2.name} (${euro(l2.unitCents)})`).join(", ")}${o2.reversedAt ? " · teruggedraaid" : ""}</td><td>${euro(o2.total)}</td><td>${o2.by}</td></tr>`)}</table>`;
@@ -1026,7 +1057,7 @@ function Admin({ market, actions, store }) {
   const [tab, setTab] = G("overzicht");
   return fe`<main><p class="eyebrow">Beheeromgeving</p><h1>Beheer de zaal</h1>
     <div class="tabs">${TABS.map(([k2, label]) => fe`<button class=${tab === k2 ? "active" : ""} onClick=${() => setTab(k2)}>${label}</button>`)}</div>
-    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} tab=${tab}/>`}
+    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} tab=${tab}/>`}
   </main>`;
 }
 
@@ -1046,7 +1077,7 @@ function Market({ market }) {
     <div class="head"><div><p class="eyebrow">Jeugdhuis 't Kalf · live</p><h1>De drankbeurs</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
       <div class="tabs">${["kaarten", "grafiek"].map((v2) => fe`<button class=${view === v2 ? "active" : ""} onClick=${() => setView(v2)}>${v2[0].toUpperCase() + v2.slice(1)}</button>`)}</div></div>
     ${!drinks.length ? fe`<p class="card">Er staan nog geen drankjes op het bord.</p>` : view === "grafiek" ? fe`<${Chart} moves=${market.moves} drinks=${drinks}/>` : fe`<div class="board">${drinks.map((d2) => fe`<article class="card tile" key=${d2.id}>
-          <span class="emoji">${d2.emoji}</span><span class="cat">${d2.category}</span><h2>${d2.name}</h2>
+          <span class="cat">${d2.category}</span><h2>${d2.name}</h2>
           <strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></article>`)}</div>`}
   </main>`;
 }
@@ -1073,7 +1104,7 @@ function Bar({ market, actions }) {
     <div class="head"><div><p class="eyebrow">Barterminal</p><h1>Bestelling</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div></div>
     <div class="bar-grid">
       <div class="board small">${drinks.map((d2) => fe`<button class="card tile" key=${d2.id} disabled=${market.status !== "live"} onClick=${() => add(d2.id, 1)}>
-        <span class="emoji">${d2.emoji}</span><h2>${d2.name}</h2><strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></button>`)}</div>
+        <h2>${d2.name}</h2><strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></button>`)}</div>
       <aside class="card order">
         ${lines.length ? lines.map((d2) => fe`<div class="line" key=${d2.id}><span>${d2.name}</span>
           <button aria-label=${`Eén ${d2.name} minder`} onClick=${() => add(d2.id, -1)}>−</button><b>${cart[d2.id]}</b>
