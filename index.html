@@ -728,6 +728,12 @@ function validateDrink(f2) {
 }
 var DEFAULT_CATEGORIES = ["Bier", "Frisdrank", "Wijn", "Eten", "Overige"];
 var categoriesOf = (m2) => [.../* @__PURE__ */ new Set([...m2.categories ?? DEFAULT_CATEGORIES, ...activeDrinks(m2).map((d2) => d2.category)])];
+function addCategory(market, name) {
+  const n2 = String(name || "").trim();
+  if (!n2 || n2.length > 30) fail("Geef een naam van 1 tot 30 tekens.");
+  if (categoriesOf(market).some((c2) => c2.toLowerCase() === n2.toLowerCase())) fail(`"${n2}" bestaat al.`);
+  return { market: { ...copy(market), categories: [...categoriesOf(market), n2] }, changes: [] };
+}
 function removeCategory(market, name) {
   const used = activeDrinks(market).filter((d2) => d2.category === name);
   if (used.length) fail(`"${name}" wordt nog gebruikt door ${used.map((d2) => d2.name).join(", ")}. Geef die eerst een andere categorie.`);
@@ -838,6 +844,7 @@ function createActions(store) {
       });
       await store.deleteAll("orders");
     },
+    addCategory: (name) => change("Categorie toegevoegd", (m2) => addCategory(m2, name)),
     removeCategory: (name) => change("Categorie verwijderd", (m2) => removeCategory(m2, name)),
     wipeLog: () => store.deleteAll("log"),
     saveDrink: (id, fields) => change("Handmatige koerswijziging", (m2) => saveDrink(m2, id || `d${newId()}`, fields)),
@@ -916,7 +923,6 @@ function download(name, text) {
 var toCents = (v2) => Math.round(Number(String(v2).replace(",", ".")) * 100);
 var fromCents = (c2) => (c2 / 100).toFixed(2);
 var formValues = (e2) => Object.fromEntries(new FormData(e2.target));
-var NEW = "__nieuw";
 function DrinkForm({ drink, actions, categories, close }) {
   const { busy, run, note } = useAction();
   const options = categories.length ? categories : ["Overige"];
@@ -929,9 +935,8 @@ function DrinkForm({ drink, actions, categories, close }) {
   const field = (name, label, value, extra = {}) => fe`<label>${label}<input name=${name} defaultValue=${value} required ...${extra}/></label>`;
   return fe`<div class="modal"><form class="card" onSubmit=${submit}>
     <h2>${drink ? "Drankje bewerken" : "Nieuw drankje"}</h2>
-    ${field("name", "Naam", drink?.name)}<label>Categorie<select name=${category === NEW ? void 0 : "category"} value=${category} onChange=${(e2) => setCategory(e2.target.value)}>
-      ${options.map((c2) => fe`<option value=${c2}>${c2}</option>`)}<option value=${NEW}>+ Nieuwe categorie…</option></select></label>
-    ${category === NEW && field("category", "Naam van de nieuwe categorie", "", { maxlength: 30, autoFocus: true })}
+    ${field("name", "Naam", drink?.name)}<label>Categorie<select name="category" value=${category} onChange=${(e2) => setCategory(e2.target.value)}>
+      ${options.map((c2) => fe`<option value=${c2}>${c2}</option>`)}</select></label>
     ${field("base", "Startprijs (€)", drink ? fromCents(drink.base) : "", { inputmode: "decimal" })}
     ${field("min", "Minimumprijs (€)", drink ? fromCents(drink.min) : "", { inputmode: "decimal" })}
     ${field("max", "Maximumprijs (€)", drink ? fromCents(drink.max) : "", { inputmode: "decimal" })}
@@ -980,7 +985,12 @@ function Overview({ market, actions }) {
     if (await run(() => actions.importDrinks(parseImport(json)))) setJson("");
   }}>Importeren</button></details>
     </section>
-    <section class="card"><h2>Categorieën</h2><p class="muted">Een nieuwe categorie maak je bij "Drankje toevoegen".</p><div class="row wrap">
+    <section class="card"><h2>Categorieën</h2><form class="row wrap" onSubmit=${async (e2) => {
+    e2.preventDefault();
+    const form = e2.target;
+    if (await cats.run(() => actions.addCategory(formValues(e2).category))) form.reset();
+  }}>
+      <input name="category" placeholder="Nieuwe categorie" aria-label="Nieuwe categorie" maxlength="30" required/><button class="primary" disabled=${cats.busy}>Toevoegen</button></form><div class="row wrap">
       ${categoriesOf(market).map((c2) => fe`<button key=${c2} disabled=${cats.busy} aria-label=${`Categorie ${c2} verwijderen`} onClick=${() => confirm(`Categorie "${c2}" verwijderen?`) && cats.run(() => actions.removeCategory(c2))}>${c2} ✕</button>`)}</div>${cats.note}</section>
     <form class="card" onSubmit=${saveSettings2} key=${JSON.stringify(s2)}><h2>Hoe snel bewegen de prijzen?</h2><p class="muted">Indexpunten: 100 = de startprijs.</p><div class="fields">
       <label>Stijging per verkocht drankje<input name="increase" defaultValue=${s2.increase / 1e3}/></label>
