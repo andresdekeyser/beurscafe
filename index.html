@@ -38,7 +38,7 @@ textarea{width:100%;margin-bottom:8px}
 .order{position:sticky;top:12px}.line{display:grid;grid-template-columns:1fr auto 28px auto 76px;gap:8px;align-items:center;margin-bottom:8px;text-align:right}.line>span:first-child{text-align:left}.line b{text-align:center}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
 tr.reversed{opacity:.5}.barcell{width:30%}.barcell i{display:block;height:10px;background:var(--coral);border-radius:5px}
-.kpis{display:flex;flex-wrap:wrap;gap:30px;margin:8px 0 16px}.kpis span{display:block;color:var(--muted);font-size:13px}.kpis b{font:500 30px 'DM Mono',monospace}
+.kpis{display:flex;flex-wrap:wrap;gap:30px;margin:8px 0 16px}.kpis span{display:block;color:var(--muted);font-size:13px}.kpis b{font:500 30px 'DM Mono',monospace}.kpis b .delta{font:inherit}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
 .stack{display:flex;flex-direction:column;gap:10px}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px}
@@ -641,7 +641,7 @@ function sell(market, items, now) {
       }
     }
     m2.drinks[id].count += qty;
-    lines.push({ drinkId: id, name: m2.drinks[id].name, category: m2.drinks[id].category, qty, unitCents });
+    lines.push({ drinkId: id, name: m2.drinks[id].name, category: m2.drinks[id].category, qty, unitCents, baseCents: m2.drinks[id].base });
   }
   for (const l2 of lines) l2.resultingCents = m2.drinks[l2.drinkId].price;
   for (const [id, d2] of Object.entries(m2.drinks)) d2.prev = d2.price !== start[id] ? start[id] : d2.prev;
@@ -765,11 +765,14 @@ function saveSettings(market, s2) {
   if (!ok) fail("Controleer de instellingen (crash 1–90%, melding 5–600 seconden).");
   return { market: { ...copy(market), settings: { ...s2 } }, changes: [] };
 }
-function statistics(orders) {
+function statistics(orders, drinks = {}) {
   const per = /* @__PURE__ */ new Map();
-  let sales = 0, revenue = 0;
+  let sales = 0, revenue = 0, result = 0;
   for (const o2 of orders.filter((o3) => !o3.reversedAt)) for (const l2 of o2.lines) {
-    const r2 = per.get(l2.name) || { name: l2.name, sales: 0, revenue: 0, low: l2.unitCents, high: l2.unitCents };
+    const r2 = per.get(l2.name) || { name: l2.name, sales: 0, revenue: 0, low: l2.unitCents, high: l2.unitCents, result: 0 };
+    const gain = l2.qty * (l2.unitCents - (l2.baseCents ?? drinks[l2.drinkId]?.base ?? l2.unitCents));
+    r2.result += gain;
+    result += gain;
     r2.sales += l2.qty;
     r2.revenue += l2.qty * l2.unitCents;
     r2.low = Math.min(r2.low, l2.unitCents);
@@ -778,7 +781,7 @@ function statistics(orders) {
     sales += l2.qty;
     revenue += l2.qty * l2.unitCents;
   }
-  return { sales, revenue, average: sales ? Math.round(revenue / sales) : 0, perDrink: [...per.values()].sort((a2, b2) => b2.revenue - a2.revenue) };
+  return { sales, revenue, result, average: sales ? Math.round(revenue / sales) : 0, perDrink: [...per.values()].sort((a2, b2) => b2.revenue - a2.revenue) };
 }
 function toCsv(rows2) {
   const cell = (v2) => {
@@ -1023,7 +1026,8 @@ var rows = (orders, events) => orders.flatMap((o2) => o2.lines.map((l2) => [
   o2.reversedAt ? "teruggedraaid" : "",
   o2.by
 ]));
-function Archive({ store, actions, tab }) {
+var signed = (c2) => fe`<span class=${`delta ${c2 > 0 ? "up" : c2 < 0 ? "down" : ""}`}>${c2 > 0 ? "+" : c2 < 0 ? "−" : ""}${euro(Math.abs(c2))}</span>`;
+function Archive({ store, actions, drinks, tab }) {
   const names = tab === "koersen" ? ["events", "log"] : tab === "crashes" ? ["events", "crashes"] : ["events", "orders"];
   const { data, error, reload } = useList(store, names);
   const [eventId, setEventId] = G("");
@@ -1053,14 +1057,15 @@ function Archive({ store, actions, tab }) {
     <p class="muted">Prijswijzigingen door verkopen staan bij elke bestelling in de CSV en bij Verkopen.</p>`;
   if (tab === "crashes") body = fe`<table><tr><th>Tijd</th><th>Daling</th><th>Prijzen</th><th>Door</th></tr>${items.map((c2) => fe`<tr><td>${time(c2.at)}</td><td>${c2.pct}%</td><td>${c2.changes.map((x2) => `${x2.name}: ${euro(x2.from)} → ${euro(x2.to)}`).join(", ")}</td><td>${c2.by}</td></tr>`)}</table>`;
   if (tab === "statistieken") {
-    const st = statistics(items), top = Math.max(1, ...st.perDrink.map((d2) => d2.revenue));
-    body = fe`<div class="kpis"><div><span>Verkocht</span><b>${st.sales}</b></div><div><span>Omzet</span><b>${euro(st.revenue)}</b></div><div><span>Gemiddelde prijs</span><b>${euro(st.average)}</b></div></div>
-      <table><tr><th>Drankje</th><th>Aantal</th><th>Omzet</th><th></th><th>Laagste</th><th>Hoogste</th></tr>${st.perDrink.map((d2) => fe`<tr><td>${d2.name}</td><td>${d2.sales}</td><td>${euro(d2.revenue)}</td>
-      <td class="barcell"><i style=${{ width: `${d2.revenue / top * 100}%` }}></i></td><td>${euro(d2.low)}</td><td>${euro(d2.high)}</td></tr>`)}</table>`;
+    const st = statistics(items, drinks), top = Math.max(1, ...st.perDrink.map((d2) => d2.revenue));
+    body = fe`<div class="kpis"><div><span>Verkocht</span><b>${st.sales}</b></div><div><span>Omzet</span><b>${euro(st.revenue)}</b></div><div><span>Gemiddelde prijs</span><b>${euro(st.average)}</b></div><div><span>${st.result < 0 ? "Verlies" : "Winst"} t.o.v. startprijs</span><b>${signed(st.result)}</b></div></div>
+      <p class="muted">Per verkocht drankje: betaalde prijs min startprijs. De aankoopprijs zit hier niet in.</p>
+      <table><tr><th>Drankje</th><th>Aantal</th><th>Omzet</th><th></th><th>Laagste</th><th>Hoogste</th><th>Winst/verlies</th></tr>${st.perDrink.map((d2) => fe`<tr><td>${d2.name}</td><td>${d2.sales}</td><td>${euro(d2.revenue)}</td>
+      <td class="barcell"><i style=${{ width: `${d2.revenue / top * 100}%` }}></i></td><td>${euro(d2.low)}</td><td>${euro(d2.high)}</td><td>${signed(d2.result)}</td></tr>`)}</table>`;
   }
-  if (tab === "avonden") body = fe`<table><tr><th>Avond</th><th>Einde</th><th>Verkocht</th><th>Omzet</th><th></th></tr>${events.map((e2) => {
-    const list = data[1].filter((o2) => o2.eventId === e2.id), st = statistics(list);
-    return fe`<tr><td>${e2.name}</td><td>${e2.end ? time(e2.end) : "loopt nog"}</td><td>${st.sales}</td><td>${euro(st.revenue)}</td><td><button onClick=${() => exportCsv(list)}>CSV</button></td></tr>`;
+  if (tab === "avonden") body = fe`<table><tr><th>Avond</th><th>Einde</th><th>Verkocht</th><th>Omzet</th><th>Winst/verlies</th><th></th></tr>${events.map((e2) => {
+    const list = data[1].filter((o2) => o2.eventId === e2.id), st = statistics(list, drinks);
+    return fe`<tr><td>${e2.name}</td><td>${e2.end ? time(e2.end) : "loopt nog"}</td><td>${st.sales}</td><td>${euro(st.revenue)}</td><td>${signed(st.result)}</td><td><button onClick=${() => exportCsv(list)}>CSV</button></td></tr>`;
   })}</table>`;
   return fe`<section class="card">${toolbar}<div class="scroll">${body}</div></section>`;
 }
@@ -1089,7 +1094,7 @@ function Admin({ market, actions, store }) {
   const [tab, setTab] = G("overzicht");
   return fe`<main><p class="eyebrow">Beheeromgeving</p><h1>Beheer de zaal</h1>
     <div class="tabs">${TABS.map(([k2, label]) => fe`<button class=${tab === k2 ? "active" : ""} onClick=${() => setTab(k2)}>${label}</button>`)}</div>
-    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} tab=${tab}/>`}
+    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} drinks=${market.drinks} tab=${tab}/>`}
   </main>`;
 }
 
