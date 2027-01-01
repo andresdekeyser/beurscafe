@@ -726,6 +726,13 @@ function validateDrink(f2) {
   roundPrice(d2.base, d2.min, d2.max);
   return d2;
 }
+var DEFAULT_CATEGORIES = ["Bier", "Frisdrank", "Wijn", "Eten", "Overige"];
+var categoriesOf = (m2) => [.../* @__PURE__ */ new Set([...m2.categories ?? DEFAULT_CATEGORIES, ...activeDrinks(m2).map((d2) => d2.category)])];
+function removeCategory(market, name) {
+  const used = activeDrinks(market).filter((d2) => d2.category === name);
+  if (used.length) fail(`"${name}" wordt nog gebruikt door ${used.map((d2) => d2.name).join(", ")}. Geef die eerst een andere categorie.`);
+  return { market: { ...copy(market), categories: categoriesOf(market).filter((c2) => c2 !== name) }, changes: [] };
+}
 function saveDrink(market, id, fields) {
   const m2 = copy(market), d2 = validateDrink(fields), old = m2.drinks[id], start = snapshot(market);
   if (!old) {
@@ -736,6 +743,7 @@ function saveDrink(market, id, fields) {
     const price = old.base === d2.base ? roundPrice(old.price, d2.min, d2.max) : priceFor(d2, 1e5);
     m2.drinks[id] = { ...old, ...d2, index, price, prev: old.price };
   }
+  m2.categories = [.../* @__PURE__ */ new Set([...categoriesOf(market), d2.category])];
   m2.rev += 1;
   return { market: m2, changes: diff(start, m2) };
 }
@@ -830,6 +838,8 @@ function createActions(store) {
       });
       await store.deleteAll("orders");
     },
+    removeCategory: (name) => change("Categorie verwijderd", (m2) => removeCategory(m2, name)),
+    wipeLog: () => store.deleteAll("log"),
     saveDrink: (id, fields) => change("Handmatige koerswijziging", (m2) => saveDrink(m2, id || `d${newId()}`, fields)),
     removeDrink: (id) => change("Drankje verwijderd", (m2) => removeDrink(m2, id)),
     saveSettings: (s2) => change("Instellingen", (m2) => saveSettings(m2, s2)),
@@ -906,11 +916,10 @@ function download(name, text) {
 var toCents = (v2) => Math.round(Number(String(v2).replace(",", ".")) * 100);
 var fromCents = (c2) => (c2 / 100).toFixed(2);
 var formValues = (e2) => Object.fromEntries(new FormData(e2.target));
-var CATEGORIES = ["Bier", "Frisdrank", "Wijn", "Eten", "Overige"];
 var NEW = "__nieuw";
 function DrinkForm({ drink, actions, categories, close }) {
   const { busy, run, note } = useAction();
-  const options = [.../* @__PURE__ */ new Set([...CATEGORIES, ...categories])];
+  const options = categories.length ? categories : ["Overige"];
   const [category, setCategory] = G(drink?.category ?? options[0]);
   const submit = async (e2) => {
     e2.preventDefault();
@@ -943,6 +952,7 @@ function parseImport(text) {
 function Overview({ market, actions }) {
   const [editing, setEditing] = G(null), [json, setJson] = G("");
   const { busy, run, note } = useAction();
+  const cats = useAction();
   const drinks = activeDrinks(market), s2 = market.settings, open = market.status === "live" || market.status === "paused";
   const act = (name, question) => (!question || confirm(question)) && run(() => actions.control(name));
   const saveSettings2 = (e2) => {
@@ -970,6 +980,8 @@ function Overview({ market, actions }) {
     if (await run(() => actions.importDrinks(parseImport(json)))) setJson("");
   }}>Importeren</button></details>
     </section>
+    <section class="card"><h2>Categorieën</h2><p class="muted">Een nieuwe categorie maak je bij "Drankje toevoegen".</p><div class="row wrap">
+      ${categoriesOf(market).map((c2) => fe`<button key=${c2} disabled=${cats.busy} aria-label=${`Categorie ${c2} verwijderen`} onClick=${() => confirm(`Categorie "${c2}" verwijderen?`) && cats.run(() => actions.removeCategory(c2))}>${c2} ✕</button>`)}</div>${cats.note}</section>
     <form class="card" onSubmit=${saveSettings2} key=${JSON.stringify(s2)}><h2>Hoe snel bewegen de prijzen?</h2><p class="muted">Indexpunten: 100 = de startprijs.</p><div class="fields">
       <label>Stijging per verkocht drankje<input name="increase" defaultValue=${s2.increase / 1e3}/></label>
       <label>Daling, verdeeld over de rest<input name="negTotal" defaultValue=${s2.negTotal / 1e3}/></label>
@@ -977,7 +989,7 @@ function Overview({ market, actions }) {
       <label>Daling bij een crash (%)<input name="crashDrop" type="number" min="1" max="90" defaultValue=${s2.crashDrop}/></label>
       <label>Duur crashmelding (seconden)<input name="crashSeconds" type="number" min="5" max="600" defaultValue=${s2.crashSeconds}/></label>
     </div><button disabled=${busy}>Instellingen opslaan</button></form>
-    ${editing && fe`<${DrinkForm} drink=${editing === "new" ? null : editing} actions=${actions} categories=${drinks.map((d2) => d2.category)} close=${() => setEditing(null)}/>`}`;
+    ${editing && fe`<${DrinkForm} drink=${editing === "new" ? null : editing} actions=${actions} categories=${categoriesOf(market)} close=${() => setEditing(null)}/>`}`;
 }
 function useList(store, names) {
   const [data, setData] = G(null), [error, setError] = G(""), [n2, setN] = G(0);
@@ -1018,8 +1030,12 @@ function Archive({ store, actions, tab }) {
   const events = [...data[0]].sort((a2, b2) => b2.start - a2.start);
   const items = data[1].filter((x2) => !eventId || x2.eventId === eventId).sort((a2, b2) => b2.at - a2.at);
   const exportCsv = (list) => download("verkopen.csv", toCsv([["Tijd", "Avond", "Drankje", "Categorie", "Aantal", "Prijs", "Totaal", "Status", "Door"], ...rows(list, events)]));
+  const wipeLog = () => confirm("Alle koerswijzigingen van alle avonden definitief wissen?") && run(async () => {
+    await actions.wipeLog();
+    reload();
+  });
   const toolbar = fe`<div class="row wrap">${tab !== "avonden" && fe`<select value=${eventId} onChange=${(e2) => setEventId(e2.target.value)}><option value="">Alle avonden</option>${events.map((e2) => fe`<option value=${e2.id}>${e2.name}</option>`)}</select>`}
-    <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button><button class="danger" disabled=${busy} onClick=${wipe}>${busy ? "Wissen…" : "Alle verkopen wissen"}</button>`}</div>${note}`;
+    <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button><button class="danger" disabled=${busy} onClick=${wipe}>${busy ? "Wissen…" : "Alle verkopen wissen"}</button>`}${tab === "koersen" && fe`<button class="danger" disabled=${busy} onClick=${wipeLog}>${busy ? "Wissen…" : "Alle koerswijzigingen wissen"}</button>`}</div>${note}`;
   let body;
   if (tab === "verkopen") body = fe`<table><tr><th>Tijd</th><th>Bestelling</th><th>Totaal</th><th>Door</th></tr>${items.slice(0, 300).map((o2) => fe`<tr class=${o2.reversedAt ? "reversed" : ""}>
     <td>${time(o2.at)}</td><td>${o2.lines.map((l2) => `${l2.qty}× ${l2.name} (${euro(l2.unitCents)})`).join(", ")}${o2.reversedAt ? " · teruggedraaid" : ""}</td><td>${euro(o2.total)}</td><td>${o2.by}</td></tr>`)}</table>`;
