@@ -48,6 +48,19 @@ svg{width:100%;height:auto}svg text{font:11px 'DM Mono',monospace;fill:var(--mut
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .banner{background:#f3dfa8;padding:8px 20px;font-size:14px}.banner.bad{background:var(--red);color:#fff}
 .crash{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;background:var(--red);color:#fff;padding:16px;font-size:22px}
+#app{display:flex;flex-direction:column;min-height:100vh}
+.tv{flex:1;display:flex;flex-direction:column;gap:1.5vh;padding:2vh 2vw;background:#0d1c20;color:#fff;height:100vh;min-height:0}
+.tv header{display:flex;flex-wrap:wrap;align-items:center;gap:2vw}.tv h1{font-size:max(24px,5vh)}.tv .status{margin:0;color:#9fb4b9;font-size:max(14px,2.4vh)}.tv .status.live{color:#4fd1a5}
+.tv-buttons{margin-left:auto;display:flex;gap:8px;align-items:center;opacity:.45}.tv-buttons:hover,.tv-buttons:focus-within{opacity:1}.tv-buttons button,.tv-buttons a{background:none;border:1px solid #ffffff55;color:#fff;border-radius:10px;padding:6px 12px;text-decoration:none;font-size:14px}
+.tv-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1.5vw}
+.tv-board{display:grid;gap:1.2vh;min-height:0}
+.tv-tile{container-type:size;display:grid;place-items:center;text-align:center;background:#17292e;border:2px solid #ffffff1f;border-radius:16px;overflow:hidden}
+.tv-tile.up{border-color:#4fd1a5;background:#12332e}.tv-tile.down{border-color:#ff6b5e;background:#33201f}
+.tv-tile div{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.tv-tile h2{margin:0;font-size:min(18cqh,10cqw)}.tv-tile strong{font:500 min(38cqh,19cqw) 'DM Mono',monospace}
+.tv-tile .delta{font-size:min(13cqh,7cqw);color:#9fb4b9}.tv-tile .delta.up{color:#4fd1a5}.tv-tile .delta.down{color:#ff6b5e}
+.tv aside{min-height:0;align-self:center}.tv aside .card{background:var(--card);color:var(--ink);margin:0}
+@media(orientation:portrait){.tv{height:auto;min-height:100vh}.tv-main{grid-template-columns:1fr}.tv-board{grid-auto-rows:18vh;grid-template-rows:none!important}}
 @media(max-width:760px){.bar-grid{grid-template-columns:1fr}.order{position:static}}
 </style>
 </head>
@@ -909,7 +922,7 @@ function Delta({ d: d2 }) {
   return fe`<span class=${`delta ${diff2 > 0 ? "up" : diff2 < 0 ? "down" : ""}`}>${diff2 > 0 ? "▲" : diff2 < 0 ? "▼" : "—"} ${diff2 ? euro(Math.abs(diff2)) : ""}</span>`;
 }
 var signed = (c2) => fe`<span class=${`delta ${c2 > 0 ? "up" : c2 < 0 ? "down" : ""}`}>${c2 > 0 ? "+" : c2 < 0 ? "−" : ""}${euro(Math.abs(c2))}</span>`;
-var COLORS = ["#e66a4e", "#247b83", "#c79235", "#725f91", "#56885c", "#c05276", "#3b6fb6", "#8a6d3b"];
+var COLORS = ["#e66a4e", "#247b83", "#c79235", "#725f91", "#56885c", "#c05276", "#3b6fb6", "#8a6d3b", "#111111", "#d4a017", "#00a6c8", "#9acd32", "#b5179e", "#7f7f7f", "#8b0000", "#ff9bb3"];
 function Chart({ moves, drinks }) {
   if (moves.length < 2) return fe`<p class="muted">De grafiek verschijnt na de eerste verkoop.</p>`;
   const all = moves.flatMap((m2) => drinks.map((d2) => m2.p[d2.id]).filter((v2) => v2 !== void 0));
@@ -918,9 +931,9 @@ function Chart({ moves, drinks }) {
   return fe`<div class="card">
     <svg viewBox="0 0 700 260" role="img" aria-label="Koersverloop per drankje">
       ${[min, (min + max) / 2, max].map((v2) => fe`<line x1="55" x2="695" y1=${y2(v2)} y2=${y2(v2)} class="grid-line"/><text x="0" y=${y2(v2) + 4}>${euro(v2)}</text>`)}
-      ${drinks.map((d2, n2) => fe`<polyline fill="none" stroke=${COLORS[n2 % 8]} stroke-width="3" points=${moves.map((m2, i2) => m2.p[d2.id] === void 0 ? "" : `${x2(i2)},${y2(m2.p[d2.id])}`).join(" ")}/>`)}
+      ${drinks.map((d2, n2) => fe`<polyline fill="none" stroke=${COLORS[n2 % COLORS.length]} stroke-width="3" points=${moves.map((m2, i2) => m2.p[d2.id] === void 0 ? "" : `${x2(i2)},${y2(m2.p[d2.id])}`).join(" ")}/>`)}
     </svg>
-    <div class="legend">${drinks.map((d2, n2) => fe`<span><i style=${{ background: COLORS[n2 % 8] }}></i>${d2.name}</span>`)}</div>
+    <div class="legend">${drinks.map((d2, n2) => fe`<span><i style=${{ background: COLORS[n2 % COLORS.length] }}></i>${d2.name}</span>`)}</div>
   </div>`;
 }
 function download(name, text) {
@@ -1210,6 +1223,36 @@ function useCrashSound(crash2, seconds) {
   return [on, toggle];
 }
 
+// js/tv.js
+var fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+function Tv({ market, sound, toggleSound }) {
+  const drinks = activeDrinks(market);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(drinks.length)));
+  const rows2 = Math.max(1, Math.ceil(drinks.length / cols));
+  J(() => {
+    let lock = null, left = false;
+    const request = () => document.visibilityState === "visible" && navigator.wakeLock?.request("screen").then((l2) => left ? l2.release() : lock = l2).catch(() => {
+    });
+    request();
+    document.addEventListener("visibilitychange", request);
+    return () => {
+      left = true;
+      lock?.release();
+      document.removeEventListener("visibilitychange", request);
+    };
+  }, []);
+  return fe`<div class="tv">
+    <header><h1>Beurscafé</h1><span class=${`status ${market.status}`}>${STATUS[market.status]}</span>
+      <div class="tv-buttons"><button onClick=${toggleSound}>Geluid: ${sound ? "aan" : "uit"}</button><button onClick=${fullscreen}>Volledig scherm</button><a href="#/">Sluiten</a></div></header>
+    ${!drinks.length ? fe`<p>Er staan nog geen drankjes op het bord.</p>` : fe`<div class="tv-main">
+      <div class="tv-board" style=${{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows2}, 1fr)` }}>
+        ${drinks.map((d2) => fe`<article class=${`tv-tile ${d2.price > d2.prev ? "up" : d2.price < d2.prev ? "down" : ""}`} key=${d2.id}>
+          <div><h2>${d2.name}</h2><strong>${euro(d2.price)}</strong><${Delta} d=${d2}/></div></article>`)}</div>
+      <aside><${Chart} moves=${market.moves} drinks=${drinks}/></aside>
+    </div>`}
+  </div>`;
+}
+
 // js/app.js
 function useNow() {
   const [now, setNow] = G(Date.now());
@@ -1344,14 +1387,17 @@ function App({ store }) {
   }, (e2) => setFailed(errorText(e2))), []);
   const crash2 = market?.crash && market.crash.until > now ? market.crash : null;
   const [sound, toggleSound] = useCrashSound(market?.crash, market?.settings.soundSeconds ?? 5);
+  const banner = crash2 && fe`<div class="crash" role="alert"><strong>MARKTCRASH −${crash2.pct}%</strong><span>${crash2.message}</span><b>${Math.ceil((crash2.until - now) / 1e3)}s</b></div>`;
+  if (route === "tv") return fe`${banner}${failed && fe`<div class="banner bad">${failed}</div>`}
+    ${market && fe`<${Tv} market=${market} sound=${sound} toggleSound=${toggleSound}/>`}`;
   return fe`
     <nav><a class="brand" href="#/">Kalf Beurscafé</a>
-      <a class=${route === "" ? "active" : ""} href="#/">Markt</a><a class=${route === "bar" ? "active" : ""} href="#/bar">Bar</a><a class=${route === "beheer" ? "active" : ""} href="#/beheer">Beheer</a>
+      <a class=${route === "" ? "active" : ""} href="#/">Markt</a><a class=${route === "bar" ? "active" : ""} href="#/bar">Bar</a><a class=${route === "beheer" ? "active" : ""} href="#/beheer">Beheer</a><a href="#/tv">TV</a>
       <button class="link" aria-pressed=${sound} onClick=${toggleSound}>Geluid: ${sound ? "aan" : "uit"}</button>
       ${user && !store.demo && fe`<button class="link" onClick=${() => store.signOut()}>Afmelden</button>`}</nav>
     ${store.demo && fe`<div class="banner">Demomodus: niets wordt gedeeld met andere toestellen. Vul <code>config.js</code> in.</div>`}
     ${failed && fe`<div class="banner bad">${failed}</div>`}
-    ${crash2 && fe`<div class="crash" role="alert"><strong>MARKTCRASH −${crash2.pct}%</strong><span>${crash2.message}</span><b>${Math.ceil((crash2.until - now) / 1e3)}s</b></div>`}
+    ${banner}
     ${!market ? fe`<main><p>Markt laden…</p></main>` : route === "bar" ? fe`<${Gate} store=${store} user=${user} need=${["bar", "admin"]}><${Bar} market=${market} actions=${actions}/><//>` : route === "beheer" ? fe`<${Gate} store=${store} user=${user} need=${["admin"]}><${Admin} market=${market} actions=${actions} store=${store}/><//>` : fe`<${Market} market=${market}/>`}`;
 }
 createStore(firebaseConfig).then((store) => {
