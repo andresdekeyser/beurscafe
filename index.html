@@ -490,6 +490,11 @@ function demoStore(storage = globalThis.localStorage) {
       delete db[path];
       storage.setItem(KEY2, JSON.stringify(db));
     },
+    async deleteDocs(paths) {
+      const db = read();
+      paths.forEach((p2) => delete db[p2]);
+      storage.setItem(KEY2, JSON.stringify(db));
+    },
     async deleteAll(name) {
       const db = read();
       for (const k2 of Object.keys(db)) if (k2.startsWith(`${name}/`)) delete db[k2];
@@ -565,6 +570,13 @@ async function firebaseStore(config) {
     },
     setDoc: (path, value) => F.setDoc(ref(path), value),
     deleteDoc: (path) => F.deleteDoc(ref(path)),
+    async deleteDocs(paths) {
+      for (let i2 = 0; i2 < paths.length; i2 += 400) {
+        const batch = F.writeBatch(db);
+        paths.slice(i2, i2 + 400).forEach((p2) => batch.delete(ref(p2)));
+        await batch.commit();
+      }
+    },
     // Rechtstreeks van de server lezen en in blokken wissen (maximaal 500 per blok).
     async deleteAll(name) {
       const { docs } = await F.getDocsFromServer(F.collection(db, name));
@@ -871,6 +883,24 @@ function createActions(store) {
     addCategory: (name) => change("Categorie toegevoegd", (m2) => addCategory(m2, name)),
     removeCategory: (name) => change("Categorie verwijderd", (m2) => removeCategory(m2, name)),
     wipeLog: () => store.deleteAll("log"),
+    // Wist één afgesloten avond met al haar verkopen, koerswijzigingen en crashes.
+    async deleteEvent(id) {
+      await store.run(async (tx) => {
+        const m2 = await readMarket(tx);
+        if (m2.eventId !== id) return;
+        if (m2.status === "live" || m2.status === "paused") throw new MarketError("Deze avond loopt nog. Beëindig eerst de markt.");
+        for (const d2 of Object.values(m2.drinks)) {
+          d2.count = 0;
+          d2.result = 0;
+        }
+        tx.set(MARKET, { ...m2, lastSale: null, rev: m2.rev + 1 });
+      });
+      const paths = [];
+      for (const name of ["orders", "log", "crashes"]) {
+        for (const x2 of await store.list(name)) if (x2.eventId === id) paths.push(`${name}/${x2.id}`);
+      }
+      await store.deleteDocs([...paths, `events/${id}`]);
+    },
     saveDrink: (id, fields) => change("Handmatige koerswijziging", (m2) => saveDrink(m2, id || `d${newId()}`, fields)),
     removeDrink: (id) => change("Drankje verwijderd", (m2) => removeDrink(m2, id)),
     saveSettings: (s2) => change("Instellingen", (m2) => saveSettings(m2, s2)),
@@ -1049,7 +1079,7 @@ var rows = (orders, events) => orders.flatMap((o2) => o2.lines.map((l2) => [
   o2.reversedAt ? "teruggedraaid" : "",
   o2.by
 ]));
-function Archive({ store, actions, drinks, tab }) {
+function Archive({ store, actions, drinks, openId, tab }) {
   const names = tab === "koersen" ? ["events", "log"] : tab === "crashes" ? ["events", "crashes"] : ["events", "orders"];
   const { data, error, reload } = useList(store, names);
   const [eventId, setEventId] = G("");
@@ -1070,6 +1100,10 @@ function Archive({ store, actions, drinks, tab }) {
     await actions.wipeLog();
     reload();
   });
+  const removeEvent = (e2) => confirm(`${e2.name} verwijderen, met alle verkopen, koerswijzigingen en crashes van die avond? Dit kan niet ongedaan gemaakt worden.`) && run(async () => {
+    await actions.deleteEvent(e2.id);
+    reload();
+  });
   const toolbar = fe`<div class="row wrap">${tab !== "avonden" && fe`<select value=${eventId} onChange=${(e2) => setEventId(e2.target.value)}><option value="">Alle avonden</option>${events.map((e2) => fe`<option value=${e2.id}>${e2.name}</option>`)}</select>`}
     <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button><button class="danger" disabled=${busy} onClick=${wipe}>${busy ? "Wissen…" : "Alle verkopen wissen"}</button>`}${tab === "koersen" && fe`<button class="danger" disabled=${busy} onClick=${wipeLog}>${busy ? "Wissen…" : "Alle koerswijzigingen wissen"}</button>`}</div>${note}`;
   let body;
@@ -1087,7 +1121,7 @@ function Archive({ store, actions, drinks, tab }) {
   }
   if (tab === "avonden") body = fe`<table><tr><th>Avond</th><th>Einde</th><th>Verkocht</th><th>Omzet</th><th>Winst/verlies</th><th></th></tr>${events.map((e2) => {
     const list = data[1].filter((o2) => o2.eventId === e2.id), st = statistics(list, drinks);
-    return fe`<tr><td>${e2.name}</td><td>${e2.end ? time(e2.end) : "loopt nog"}</td><td>${st.sales}</td><td>${euro(st.revenue)}</td><td>${signed(st.result)}</td><td><button onClick=${() => exportCsv(list)}>CSV</button></td></tr>`;
+    return fe`<tr><td>${e2.name}</td><td>${e2.end ? time(e2.end) : "loopt nog"}</td><td>${st.sales}</td><td>${euro(st.revenue)}</td><td>${signed(st.result)}</td><td><button onClick=${() => exportCsv(list)}>CSV</button> <button disabled=${busy || e2.id === openId} title=${e2.id === openId ? "Beëindig eerst de markt" : ""} onClick=${() => removeEvent(e2)}>Verwijderen</button></td></tr>`;
   })}</table>`;
   return fe`<section class="card">${toolbar}<div class="scroll">${body}</div></section>`;
 }
@@ -1116,7 +1150,7 @@ function Admin({ market, actions, store }) {
   const [tab, setTab] = G("overzicht");
   return fe`<main><p class="eyebrow">Beheeromgeving</p><h1>Beheer de zaal</h1>
     <div class="tabs">${TABS.map(([k2, label]) => fe`<button class=${tab === k2 ? "active" : ""} onClick=${() => setTab(k2)}>${label}</button>`)}</div>
-    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} drinks=${market.drinks} tab=${tab}/>`}
+    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} drinks=${market.drinks} openId=${market.status === "live" || market.status === "paused" ? market.eventId : null} tab=${tab}/>`}
   </main>`;
 }
 
