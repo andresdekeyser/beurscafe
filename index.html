@@ -16,7 +16,8 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:clamp(28px,5vw,46px);margin:0}h2{font-size:19px;margin:0 0 8px}
 .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:18px}
 .eyebrow{margin:0;color:var(--coral);font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.1em}
-.muted{color:var(--muted)}.error{color:var(--red);font-weight:500}.ok{color:var(--teal);font-weight:700}
+.muted{color:var(--muted)}
+.result{display:flex;flex-direction:column;margin:0;padding:12px 18px}.result b .delta{font-size:28px}.error{color:var(--red);font-weight:500}.ok{color:var(--teal);font-weight:700}
 .status{margin:4px 0 0;color:var(--muted)}.status.live{color:var(--teal);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
 .narrow{max-width:420px;margin:40px auto}
@@ -572,6 +573,7 @@ var fail = (m2) => {
   throw new MarketError(m2);
 };
 var copy = (o2) => JSON.parse(JSON.stringify(o2));
+var eveningResult = (m2) => Object.values(m2.drinks).reduce((t2, d2) => t2 + (d2.result || 0), 0);
 var activeDrinks = (m2) => Object.entries(m2.drinks).filter(([, d2]) => d2.active).map(([id, d2]) => ({ id, ...d2 })).sort((a2, b2) => a2.category.localeCompare(b2.category) || a2.name.localeCompare(b2.name));
 function roundPrice(cents, min, max) {
   const lo = Math.ceil(min / 10) * 10, hi = Math.floor(max / 10) * 10;
@@ -641,6 +643,7 @@ function sell(market, items, now) {
       }
     }
     m2.drinks[id].count += qty;
+    m2.drinks[id].result = (m2.drinks[id].result || 0) + qty * (unitCents - m2.drinks[id].base);
     lines.push({ drinkId: id, name: m2.drinks[id].name, category: m2.drinks[id].category, qty, unitCents, baseCents: m2.drinks[id].base });
   }
   for (const l2 of lines) l2.resultingCents = m2.drinks[l2.drinkId].price;
@@ -673,6 +676,7 @@ function control(market, action, now) {
     for (const d2 of Object.values(m2.drinks)) {
       d2.index = 1e5;
       d2.count = 0;
+      d2.result = 0;
       d2.price = d2.prev = priceFor(d2, 1e5);
     }
     m2.status = "live";
@@ -692,6 +696,7 @@ function control(market, action, now) {
     for (const d2 of Object.values(m2.drinks)) {
       d2.index = 1e5;
       d2.count = 0;
+      d2.result = 0;
       d2.price = d2.prev = priceFor(d2, 1e5);
     }
     Object.assign(m2, { status: "draft", eventId: null, moves: [], lastMove: null, lastSale: null, crash: null, rev: m2.rev + 1 });
@@ -842,7 +847,10 @@ function createActions(store) {
     async wipeSales() {
       await store.run(async (tx) => {
         const m2 = await readMarket(tx);
-        for (const d2 of Object.values(m2.drinks)) d2.count = 0;
+        for (const d2 of Object.values(m2.drinks)) {
+          d2.count = 0;
+          d2.result = 0;
+        }
         tx.set(MARKET, { ...m2, lastSale: null, rev: m2.rev + 1 });
       });
       await store.deleteAll("orders");
@@ -900,6 +908,7 @@ function Delta({ d: d2 }) {
   const diff2 = d2.price - d2.prev;
   return fe`<span class=${`delta ${diff2 > 0 ? "up" : diff2 < 0 ? "down" : ""}`}>${diff2 > 0 ? "▲" : diff2 < 0 ? "▼" : "—"} ${diff2 ? euro(Math.abs(diff2)) : ""}</span>`;
 }
+var signed = (c2) => fe`<span class=${`delta ${c2 > 0 ? "up" : c2 < 0 ? "down" : ""}`}>${c2 > 0 ? "+" : c2 < 0 ? "−" : ""}${euro(Math.abs(c2))}</span>`;
 var COLORS = ["#e66a4e", "#247b83", "#c79235", "#725f91", "#56885c", "#c05276", "#3b6fb6", "#8a6d3b"];
 function Chart({ moves, drinks }) {
   if (moves.length < 2) return fe`<p class="muted">De grafiek verschijnt na de eerste verkoop.</p>`;
@@ -1026,7 +1035,6 @@ var rows = (orders, events) => orders.flatMap((o2) => o2.lines.map((l2) => [
   o2.reversedAt ? "teruggedraaid" : "",
   o2.by
 ]));
-var signed = (c2) => fe`<span class=${`delta ${c2 > 0 ? "up" : c2 < 0 ? "down" : ""}`}>${c2 > 0 ? "+" : c2 < 0 ? "−" : ""}${euro(Math.abs(c2))}</span>`;
 function Archive({ store, actions, drinks, tab }) {
   const names = tab === "koersen" ? ["events", "log"] : tab === "crashes" ? ["events", "crashes"] : ["events", "orders"];
   const { data, error, reload } = useList(store, names);
@@ -1111,7 +1119,7 @@ function Market({ market }) {
   const [view, setView] = G("kaarten");
   const drinks = activeDrinks(market);
   return fe`<main>
-    <div class="head"><div><p class="eyebrow">Jeugdhuis 't Kalf · live</p><h1>De drankbeurs</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
+    <div class="head"><div><p class="eyebrow">Jeugdhuis 't Kalf · live</p><h1>Beurscafé</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
       <div class="tabs">${["kaarten", "grafiek"].map((v2) => fe`<button class=${view === v2 ? "active" : ""} onClick=${() => setView(v2)}>${v2[0].toUpperCase() + v2.slice(1)}</button>`)}</div></div>
     ${!drinks.length ? fe`<p class="card">Er staan nog geen drankjes op het bord.</p>` : view === "grafiek" ? fe`<${Chart} moves=${market.moves} drinks=${drinks}/>` : fe`<div class="board">${drinks.map((d2) => fe`<article class="card tile" key=${d2.id}>
           <span class="cat">${d2.category}</span><h2>${d2.name}</h2>
@@ -1125,6 +1133,7 @@ function Bar({ market, actions }) {
   const drinks = activeDrinks(market), lines = drinks.filter((d2) => cart[d2.id]);
   const total = lines.reduce((t2, d2) => t2 + d2.price * cart[d2.id], 0);
   const count = lines.reduce((t2, d2) => t2 + cart[d2.id], 0);
+  const result = eveningResult(market), orderResult = lines.reduce((t2, d2) => t2 + (d2.price - d2.base) * cart[d2.id], 0);
   const add = (id, n2) => {
     order.current = null;
     setReceipt("");
@@ -1138,7 +1147,8 @@ function Bar({ market, actions }) {
     setCart({});
   });
   return fe`<main>
-    <div class="head"><div><p class="eyebrow">Barterminal</p><h1>Bestelling</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div></div>
+    <div class="head"><div><p class="eyebrow">Barterminal</p><h1>Bestelling</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
+      <div class="card result"><span class="muted">${result < 0 ? "Verlies" : "Winst"} deze avond</span><b>${signed(result)}</b></div></div>
     <div class="bar-grid">
       <div class="board small">${drinks.map((d2) => fe`<button class="card tile" key=${d2.id} disabled=${market.status !== "live"} onClick=${() => add(d2.id, 1)}>
         <h2>${d2.name}</h2><strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></button>`)}</div>
@@ -1146,6 +1156,7 @@ function Bar({ market, actions }) {
         ${lines.length ? lines.map((d2) => fe`<div class="line" key=${d2.id}><span>${d2.name}</span>
           <button aria-label=${`Eén ${d2.name} minder`} onClick=${() => add(d2.id, -1)}>−</button><b>${cart[d2.id]}</b>
           <button aria-label=${`Eén ${d2.name} meer`} onClick=${() => add(d2.id, 1)}>+</button><span>${euro(d2.price * cart[d2.id])}</span></div>`) : fe`<p class="muted">Tik op een drankje.</p>`}
+        ${lines.length > 0 && fe`<p class="muted">Deze bestelling t.o.v. startprijs: ${signed(orderResult)}</p>`}
         ${note}${receipt && fe`<p class="ok" role="status">${receipt}</p>`}
         <button class="primary big" disabled=${busy || !count || count > 100 || market.status !== "live"} onClick=${confirmSale}>${busy ? "Bezig…" : `Verkoop bevestigen · ${euro(total)}`}</button>
         <div class="row"><button disabled=${!count} onClick=${() => {
