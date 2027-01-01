@@ -906,8 +906,12 @@ function download(name, text) {
 var toCents = (v2) => Math.round(Number(String(v2).replace(",", ".")) * 100);
 var fromCents = (c2) => (c2 / 100).toFixed(2);
 var formValues = (e2) => Object.fromEntries(new FormData(e2.target));
-function DrinkForm({ drink, actions, close }) {
+var CATEGORIES = ["Bier", "Frisdrank", "Wijn", "Eten", "Overige"];
+var NEW = "__nieuw";
+function DrinkForm({ drink, actions, categories, close }) {
   const { busy, run, note } = useAction();
+  const options = [.../* @__PURE__ */ new Set([...CATEGORIES, ...categories])];
+  const [category, setCategory] = G(drink?.category ?? options[0]);
   const submit = async (e2) => {
     e2.preventDefault();
     const f2 = formValues(e2);
@@ -916,7 +920,9 @@ function DrinkForm({ drink, actions, close }) {
   const field = (name, label, value, extra = {}) => fe`<label>${label}<input name=${name} defaultValue=${value} required ...${extra}/></label>`;
   return fe`<div class="modal"><form class="card" onSubmit=${submit}>
     <h2>${drink ? "Drankje bewerken" : "Nieuw drankje"}</h2>
-    ${field("name", "Naam", drink?.name)}${field("category", "Categorie", drink?.category ?? "Bier")}
+    ${field("name", "Naam", drink?.name)}<label>Categorie<select name=${category === NEW ? void 0 : "category"} value=${category} onChange=${(e2) => setCategory(e2.target.value)}>
+      ${options.map((c2) => fe`<option value=${c2}>${c2}</option>`)}<option value=${NEW}>+ Nieuwe categorie…</option></select></label>
+    ${category === NEW && field("category", "Naam van de nieuwe categorie", "", { maxlength: 30, autoFocus: true })}
     ${field("base", "Startprijs (€)", drink ? fromCents(drink.base) : "", { inputmode: "decimal" })}
     ${field("min", "Minimumprijs (€)", drink ? fromCents(drink.min) : "", { inputmode: "decimal" })}
     ${field("max", "Maximumprijs (€)", drink ? fromCents(drink.max) : "", { inputmode: "decimal" })}
@@ -971,7 +977,7 @@ function Overview({ market, actions }) {
       <label>Daling bij een crash (%)<input name="crashDrop" type="number" min="1" max="90" defaultValue=${s2.crashDrop}/></label>
       <label>Duur crashmelding (seconden)<input name="crashSeconds" type="number" min="5" max="600" defaultValue=${s2.crashSeconds}/></label>
     </div><button disabled=${busy}>Instellingen opslaan</button></form>
-    ${editing && fe`<${DrinkForm} drink=${editing === "new" ? null : editing} actions=${actions} close=${() => setEditing(null)}/>`}`;
+    ${editing && fe`<${DrinkForm} drink=${editing === "new" ? null : editing} actions=${actions} categories=${drinks.map((d2) => d2.category)} close=${() => setEditing(null)}/>`}`;
 }
 function useList(store, names) {
   const [data, setData] = G(null), [error, setError] = G(""), [n2, setN] = G(0);
