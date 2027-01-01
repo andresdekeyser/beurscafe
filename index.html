@@ -4,7 +4,1373 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kalf Beurscafé</title>
+  <link re<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kalf Beurscafé</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap">
+  <style>
+:root{--bg:#f4f0ea;--ink:#132a2f;--card:#f9f8f5;--line:#dad4c8;--teal:#178567;--coral:#e66a4e;--red:#d23b31;--muted:#60747a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Space Grotesk',system-ui,sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px 20px;background:var(--ink);color:#fff}
+nav a{color:#fff;text-decoration:none;opacity:.7}nav a.active,nav .brand{opacity:1;font-weight:700}nav .brand{margin-right:auto}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:clamp(28px,5vw,46px);margin:0}h2{font-size:19px;margin:0 0 8px}
+.head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.eyebrow{margin:0;color:var(--coral);font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.1em}
+.muted{color:var(--muted)}
+.result{display:flex;flex-direction:column;margin:0;padding:12px 18px}.result b .delta{font-size:28px}.error{color:var(--red);font-weight:500}.ok{color:var(--teal);font-weight:700}
+.status{margin:4px 0 0;color:var(--muted)}.status.live{color:var(--teal);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.narrow{max-width:420px;margin:40px auto}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.board.small{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start}
+.tile{display:flex;flex-direction:column;gap:2px;margin:0;text-align:left}.tile h2{margin:0}
+.cat{font-size:12px;color:var(--muted);text-transform:uppercase}
+.price{font:500 clamp(28px,4vw,40px) 'DM Mono',monospace}.board.small .price{font-size:24px}
+.delta{font:500 14px 'DM Mono',monospace;color:var(--muted)}.delta.up{color:var(--teal)}.delta.down{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 13px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:700}
+button.danger{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:700}
+button.link{background:none;border:0;color:#fff;opacity:.7;padding:0}
+button.big{width:100%;padding:16px;margin:12px 0 8px}
+textarea{width:100%;margin-bottom:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.tabs .active{background:var(--ink);color:#fff}
+.row{display:flex;gap:8px;align-items:center}.row.wrap{flex-wrap:wrap;margin-bottom:8px}.row.between{justify-content:space-between}
+.bar-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.order{position:sticky;top:12px}.line{display:grid;grid-template-columns:1fr auto 28px auto 76px;gap:8px;align-items:center;margin-bottom:8px;text-align:right}.line>span:first-child{text-align:left}.line b{text-align:center}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+tr.reversed{opacity:.5}.barcell{width:30%}.barcell i{display:block;height:10px;background:var(--coral);border-radius:5px}
+.kpis{display:flex;flex-wrap:wrap;gap:30px;margin:8px 0 16px}.kpis span{display:block;color:var(--muted);font-size:13px}.kpis b{font:500 30px 'DM Mono',monospace}.kpis b .delta{font:inherit}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.stack{display:flex;flex-direction:column;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.modal{position:fixed;inset:0;background:#132a2f99;display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}.modal form{width:min(420px,100%);display:flex;flex-direction:column;gap:10px;margin:0}
+svg{width:100%;height:auto}svg text{font:11px 'DM Mono',monospace;fill:var(--muted)}.grid-line{stroke:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.banner{background:#f3dfa8;padding:8px 20px;font-size:14px}.banner.bad{background:var(--red);color:#fff}
+.crash{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;background:var(--red);color:#fff;padding:16px;font-size:22px}
+@media(max-width:760px){.bar-grid{grid-template-columns:1fr}.order{position:static}}
+</style>
+</head>
+<body>
+  <!-- Firebase-gegevens van project "beurcafe". Deze mogen publiek zijn; firestore.rules beschermt de data. -->
+  <script>
+    window.FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAt0BZcM6ZTw_AkzGao_zTiqLusxaM1nCk",
+      authDomain: "beurcafe.firebaseapp.com",
+      projectId: "beurcafe",
+      storageBucket: "beurcafe.firebasestorage.app",
+      messagingSenderId: "110608568271",
+      appId: "1:110608568271:web:e8297d33c809f6af454cba"
+    };
+  </script>
+  <div id="app">Laden…</div>
+  <script type="module">
+// vendor/preact.js
+var e;
+var n;
+var _;
+var t;
+var o;
+var r;
+var u;
+var l = {};
+var i = [];
+var c = /acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i;
+function s(e2, n2) {
+  for (var _2 in n2) e2[_2] = n2[_2];
+  return e2;
+}
+function f(e2) {
+  var n2 = e2.parentNode;
+  n2 && n2.removeChild(e2);
+}
+function a(n2, _2, t2) {
+  var o2, r2, u2, l2 = {};
+  for (u2 in _2) "key" == u2 ? o2 = _2[u2] : "ref" == u2 ? r2 = _2[u2] : l2[u2] = _2[u2];
+  if (arguments.length > 2 && (l2.children = arguments.length > 3 ? e.call(arguments, 2) : t2), "function" == typeof n2 && null != n2.defaultProps) for (u2 in n2.defaultProps) void 0 === l2[u2] && (l2[u2] = n2.defaultProps[u2]);
+  return p(n2, l2, o2, r2, null);
+}
+function p(e2, t2, o2, r2, u2) {
+  var l2 = { type: e2, props: t2, key: o2, ref: r2, __k: null, __: null, __b: 0, __e: null, __d: void 0, __c: null, __h: null, constructor: void 0, __v: null == u2 ? ++_ : u2 };
+  return null != n.vnode && n.vnode(l2), l2;
+}
+function h(e2) {
+  return e2.children;
+}
+function d(e2, n2) {
+  this.props = e2, this.context = n2;
+}
+function v(e2, n2) {
+  if (null == n2) return e2.__ ? v(e2.__, e2.__.__k.indexOf(e2) + 1) : null;
+  for (var _2; n2 < e2.__k.length; n2++) if (null != (_2 = e2.__k[n2]) && null != _2.__e) return _2.__e;
+  return "function" == typeof e2.type ? v(e2) : null;
+}
+function y(e2) {
+  var n2, _2;
+  if (null != (e2 = e2.__) && null != e2.__c) {
+    for (e2.__e = e2.__c.base = null, n2 = 0; n2 < e2.__k.length; n2++) if (null != (_2 = e2.__k[n2]) && null != _2.__e) {
+      e2.__e = e2.__c.base = _2.__e;
+      break;
+    }
+    return y(e2);
+  }
+}
+function m(e2) {
+  (!e2.__d && (e2.__d = true) && t.push(e2) && !g.__r++ || r !== n.debounceRendering) && ((r = n.debounceRendering) || o)(g);
+}
+function g() {
+  for (var e2; g.__r = t.length; ) e2 = t.sort(function(e3, n2) {
+    return e3.__v.__b - n2.__v.__b;
+  }), t = [], e2.some(function(e3) {
+    var n2, _2, t2, o2, r2, u2;
+    e3.__d && (r2 = (o2 = (n2 = e3).__v).__e, (u2 = n2.__P) && (_2 = [], (t2 = s({}, o2)).__v = o2.__v + 1, P(u2, o2, t2, n2.__n, void 0 !== u2.ownerSVGElement, null != o2.__h ? [r2] : null, _2, null == r2 ? v(o2) : r2, o2.__h), D(_2, o2), o2.__e != r2 && y(o2)));
+  });
+}
+function k(e2, n2, _2, t2, o2, r2, u2, c2, s2, f2) {
+  var a2, d2, y2, m2, g2, k2, x2, H2 = t2 && t2.__k || i, E2 = H2.length;
+  for (_2.__k = [], a2 = 0; a2 < n2.length; a2++) if (null != (m2 = _2.__k[a2] = null == (m2 = n2[a2]) || "boolean" == typeof m2 ? null : "string" == typeof m2 || "number" == typeof m2 || "bigint" == typeof m2 ? p(null, m2, null, null, m2) : Array.isArray(m2) ? p(h, { children: m2 }, null, null, null) : m2.__b > 0 ? p(m2.type, m2.props, m2.key, null, m2.__v) : m2)) {
+    if (m2.__ = _2, m2.__b = _2.__b + 1, null === (y2 = H2[a2]) || y2 && m2.key == y2.key && m2.type === y2.type) H2[a2] = void 0;
+    else for (d2 = 0; d2 < E2; d2++) {
+      if ((y2 = H2[d2]) && m2.key == y2.key && m2.type === y2.type) {
+        H2[d2] = void 0;
+        break;
+      }
+      y2 = null;
+    }
+    P(e2, m2, y2 = y2 || l, o2, r2, u2, c2, s2, f2), g2 = m2.__e, (d2 = m2.ref) && y2.ref != d2 && (x2 || (x2 = []), y2.ref && x2.push(y2.ref, null, m2), x2.push(d2, m2.__c || g2, m2)), null != g2 ? (null == k2 && (k2 = g2), "function" == typeof m2.type && null != m2.__k && m2.__k === y2.__k ? m2.__d = s2 = b(m2, s2, e2) : s2 = C(e2, m2, y2, H2, g2, s2), f2 || "option" !== _2.type ? "function" == typeof _2.type && (_2.__d = s2) : e2.value = "") : s2 && y2.__e == s2 && s2.parentNode != e2 && (s2 = v(y2));
+  }
+  for (_2.__e = k2, a2 = E2; a2--; ) null != H2[a2] && ("function" == typeof _2.type && null != H2[a2].__e && H2[a2].__e == _2.__d && (_2.__d = v(t2, a2 + 1)), U(H2[a2], H2[a2]));
+  if (x2) for (a2 = 0; a2 < x2.length; a2++) T(x2[a2], x2[++a2], x2[++a2]);
+}
+function b(e2, n2, _2) {
+  var t2, o2;
+  for (t2 = 0; t2 < e2.__k.length; t2++) (o2 = e2.__k[t2]) && (o2.__ = e2, n2 = "function" == typeof o2.type ? b(o2, n2, _2) : C(_2, o2, o2, e2.__k, o2.__e, n2));
+  return n2;
+}
+function C(e2, n2, _2, t2, o2, r2) {
+  var u2, l2, i2;
+  if (void 0 !== n2.__d) u2 = n2.__d, n2.__d = void 0;
+  else if (null == _2 || o2 != r2 || null == o2.parentNode) e: if (null == r2 || r2.parentNode !== e2) e2.appendChild(o2), u2 = null;
+  else {
+    for (l2 = r2, i2 = 0; (l2 = l2.nextSibling) && i2 < t2.length; i2 += 2) if (l2 == o2) break e;
+    e2.insertBefore(o2, r2), u2 = r2;
+  }
+  return void 0 !== u2 ? u2 : o2.nextSibling;
+}
+function x(e2, n2, _2) {
+  "-" === n2[0] ? e2.setProperty(n2, _2) : e2[n2] = null == _2 ? "" : "number" != typeof _2 || c.test(n2) ? _2 : _2 + "px";
+}
+function H(e2, n2, _2, t2, o2) {
+  var r2;
+  e: if ("style" === n2) if ("string" == typeof _2) e2.style.cssText = _2;
+  else {
+    if ("string" == typeof t2 && (e2.style.cssText = t2 = ""), t2) for (n2 in t2) _2 && n2 in _2 || x(e2.style, n2, "");
+    if (_2) for (n2 in _2) t2 && _2[n2] === t2[n2] || x(e2.style, n2, _2[n2]);
+  }
+  else if ("o" === n2[0] && "n" === n2[1]) r2 = n2 !== (n2 = n2.replace(/Capture$/, "")), n2 = n2.toLowerCase() in e2 ? n2.toLowerCase().slice(2) : n2.slice(2), e2.l || (e2.l = {}), e2.l[n2 + r2] = _2, _2 ? t2 || e2.addEventListener(n2, r2 ? S : E, r2) : e2.removeEventListener(n2, r2 ? S : E, r2);
+  else if ("dangerouslySetInnerHTML" !== n2) {
+    if (o2) n2 = n2.replace(/xlink[H:h]/, "h").replace(/sName$/, "s");
+    else if ("href" !== n2 && "list" !== n2 && "form" !== n2 && "tabIndex" !== n2 && "download" !== n2 && n2 in e2) try {
+      e2[n2] = null == _2 ? "" : _2;
+      break e;
+    } catch (e3) {
+    }
+    "function" == typeof _2 || (null != _2 && (false !== _2 || "a" === n2[0] && "r" === n2[1]) ? e2.setAttribute(n2, _2) : e2.removeAttribute(n2));
+  }
+}
+function E(e2) {
+  this.l[e2.type + false](n.event ? n.event(e2) : e2);
+}
+function S(e2) {
+  this.l[e2.type + true](n.event ? n.event(e2) : e2);
+}
+function P(e2, _2, t2, o2, r2, u2, l2, i2, c2) {
+  var f2, a2, p2, v2, y2, m2, g2, b2, C2, x2, H2, E2 = _2.type;
+  if (void 0 !== _2.constructor) return null;
+  null != t2.__h && (c2 = t2.__h, i2 = _2.__e = t2.__e, _2.__h = null, u2 = [i2]), (f2 = n.__b) && f2(_2);
+  try {
+    e: if ("function" == typeof E2) {
+      if (b2 = _2.props, C2 = (f2 = E2.contextType) && o2[f2.__c], x2 = f2 ? C2 ? C2.props.value : f2.__ : o2, t2.__c ? g2 = (a2 = _2.__c = t2.__c).__ = a2.__E : ("prototype" in E2 && E2.prototype.render ? _2.__c = a2 = new E2(b2, x2) : (_2.__c = a2 = new d(b2, x2), a2.constructor = E2, a2.render = A), C2 && C2.sub(a2), a2.props = b2, a2.state || (a2.state = {}), a2.context = x2, a2.__n = o2, p2 = a2.__d = true, a2.__h = []), null == a2.__s && (a2.__s = a2.state), null != E2.getDerivedStateFromProps && (a2.__s == a2.state && (a2.__s = s({}, a2.__s)), s(a2.__s, E2.getDerivedStateFromProps(b2, a2.__s))), v2 = a2.props, y2 = a2.state, p2) null == E2.getDerivedStateFromProps && null != a2.componentWillMount && a2.componentWillMount(), null != a2.componentDidMount && a2.__h.push(a2.componentDidMount);
+      else {
+        if (null == E2.getDerivedStateFromProps && b2 !== v2 && null != a2.componentWillReceiveProps && a2.componentWillReceiveProps(b2, x2), !a2.__e && null != a2.shouldComponentUpdate && false === a2.shouldComponentUpdate(b2, a2.__s, x2) || _2.__v === t2.__v) {
+          a2.props = b2, a2.state = a2.__s, _2.__v !== t2.__v && (a2.__d = false), a2.__v = _2, _2.__e = t2.__e, _2.__k = t2.__k, _2.__k.forEach(function(e3) {
+            e3 && (e3.__ = _2);
+          }), a2.__h.length && l2.push(a2);
+          break e;
+        }
+        null != a2.componentWillUpdate && a2.componentWillUpdate(b2, a2.__s, x2), null != a2.componentDidUpdate && a2.__h.push(function() {
+          a2.componentDidUpdate(v2, y2, m2);
+        });
+      }
+      a2.context = x2, a2.props = b2, a2.state = a2.__s, (f2 = n.__r) && f2(_2), a2.__d = false, a2.__v = _2, a2.__P = e2, f2 = a2.render(a2.props, a2.state, a2.context), a2.state = a2.__s, null != a2.getChildContext && (o2 = s(s({}, o2), a2.getChildContext())), p2 || null == a2.getSnapshotBeforeUpdate || (m2 = a2.getSnapshotBeforeUpdate(v2, y2)), H2 = null != f2 && f2.type === h && null == f2.key ? f2.props.children : f2, k(e2, Array.isArray(H2) ? H2 : [H2], _2, t2, o2, r2, u2, l2, i2, c2), a2.base = _2.__e, _2.__h = null, a2.__h.length && l2.push(a2), g2 && (a2.__E = a2.__ = null), a2.__e = false;
+    } else null == u2 && _2.__v === t2.__v ? (_2.__k = t2.__k, _2.__e = t2.__e) : _2.__e = w(t2.__e, _2, t2, o2, r2, u2, l2, c2);
+    (f2 = n.diffed) && f2(_2);
+  } catch (e3) {
+    _2.__v = null, (c2 || null != u2) && (_2.__e = i2, _2.__h = !!c2, u2[u2.indexOf(i2)] = null), n.__e(e3, _2, t2);
+  }
+}
+function D(e2, _2) {
+  n.__c && n.__c(_2, e2), e2.some(function(_3) {
+    try {
+      e2 = _3.__h, _3.__h = [], e2.some(function(e3) {
+        e3.call(_3);
+      });
+    } catch (e3) {
+      n.__e(e3, _3.__v);
+    }
+  });
+}
+function w(n2, _2, t2, o2, r2, u2, i2, c2) {
+  var s2, a2, p2, h2 = t2.props, d2 = _2.props, y2 = _2.type, m2 = 0;
+  if ("svg" === y2 && (r2 = true), null != u2) {
+    for (; m2 < u2.length; m2++) if ((s2 = u2[m2]) && (s2 === n2 || (y2 ? s2.localName == y2 : 3 == s2.nodeType))) {
+      n2 = s2, u2[m2] = null;
+      break;
+    }
+  }
+  if (null == n2) {
+    if (null === y2) return document.createTextNode(d2);
+    n2 = r2 ? document.createElementNS("http://www.w3.org/2000/svg", y2) : document.createElement(y2, d2.is && d2), u2 = null, c2 = false;
+  }
+  if (null === y2) h2 === d2 || c2 && n2.data === d2 || (n2.data = d2);
+  else {
+    if (u2 = u2 && e.call(n2.childNodes), a2 = (h2 = t2.props || l).dangerouslySetInnerHTML, p2 = d2.dangerouslySetInnerHTML, !c2) {
+      if (null != u2) for (h2 = {}, m2 = 0; m2 < n2.attributes.length; m2++) h2[n2.attributes[m2].name] = n2.attributes[m2].value;
+      (p2 || a2) && (p2 && (a2 && p2.__html == a2.__html || p2.__html === n2.innerHTML) || (n2.innerHTML = p2 && p2.__html || ""));
+    }
+    if ((function(e2, n3, _3, t3, o3) {
+      var r3;
+      for (r3 in _3) "children" === r3 || "key" === r3 || r3 in n3 || H(e2, r3, null, _3[r3], t3);
+      for (r3 in n3) o3 && "function" != typeof n3[r3] || "children" === r3 || "key" === r3 || "value" === r3 || "checked" === r3 || _3[r3] === n3[r3] || H(e2, r3, n3[r3], _3[r3], t3);
+    })(n2, d2, h2, r2, c2), p2) _2.__k = [];
+    else if (m2 = _2.props.children, k(n2, Array.isArray(m2) ? m2 : [m2], _2, t2, o2, r2 && "foreignObject" !== y2, u2, i2, u2 ? u2[0] : t2.__k && v(t2, 0), c2), null != u2) for (m2 = u2.length; m2--; ) null != u2[m2] && f(u2[m2]);
+    c2 || ("value" in d2 && void 0 !== (m2 = d2.value) && (m2 !== n2.value || "progress" === y2 && !m2) && H(n2, "value", m2, h2.value, false), "checked" in d2 && void 0 !== (m2 = d2.checked) && m2 !== n2.checked && H(n2, "checked", m2, h2.checked, false));
+  }
+  return n2;
+}
+function T(e2, _2, t2) {
+  try {
+    "function" == typeof e2 ? e2(_2) : e2.current = _2;
+  } catch (e3) {
+    n.__e(e3, t2);
+  }
+}
+function U(e2, _2, t2) {
+  var o2, r2;
+  if (n.unmount && n.unmount(e2), (o2 = e2.ref) && (o2.current && o2.current !== e2.__e || T(o2, null, _2)), null != (o2 = e2.__c)) {
+    if (o2.componentWillUnmount) try {
+      o2.componentWillUnmount();
+    } catch (e3) {
+      n.__e(e3, _2);
+    }
+    o2.base = o2.__P = null;
+  }
+  if (o2 = e2.__k) for (r2 = 0; r2 < o2.length; r2++) o2[r2] && U(o2[r2], _2, "function" != typeof e2.type);
+  t2 || null == e2.__e || f(e2.__e), e2.__e = e2.__d = void 0;
+}
+function A(e2, n2, _2) {
+  return this.constructor(e2, _2);
+}
+function M(_2, t2, o2) {
+  var r2, u2, i2;
+  n.__ && n.__(_2, t2), u2 = (r2 = "function" == typeof o2) ? null : o2 && o2.__k || t2.__k, i2 = [], P(t2, _2 = (!r2 && o2 || t2).__k = a(h, null, [_2]), u2 || l, l, void 0 !== t2.ownerSVGElement, !r2 && o2 ? [o2] : u2 ? null : t2.firstChild ? e.call(t2.childNodes) : null, i2, !r2 && o2 ? o2 : u2 ? u2.__e : t2.firstChild, r2), D(i2, _2);
+}
+e = i.slice, n = { __e: function(e2, n2) {
+  for (var _2, t2, o2; n2 = n2.__; ) if ((_2 = n2.__c) && !_2.__) try {
+    if ((t2 = _2.constructor) && null != t2.getDerivedStateFromError && (_2.setState(t2.getDerivedStateFromError(e2)), o2 = _2.__d), null != _2.componentDidCatch && (_2.componentDidCatch(e2), o2 = _2.__d), o2) return _2.__E = _2;
+  } catch (n3) {
+    e2 = n3;
+  }
+  throw e2;
+} }, _ = 0, d.prototype.setState = function(e2, n2) {
+  var _2;
+  _2 = null != this.__s && this.__s !== this.state ? this.__s : this.__s = s({}, this.state), "function" == typeof e2 && (e2 = e2(s({}, _2), this.props)), e2 && s(_2, e2), null != e2 && this.__v && (n2 && this.__h.push(n2), m(this));
+}, d.prototype.forceUpdate = function(e2) {
+  this.__v && (this.__e = true, e2 && this.__h.push(e2), m(this));
+}, d.prototype.render = h, t = [], o = "function" == typeof Promise ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, g.__r = 0, u = 0;
+var L;
+var N;
+var W;
+var R = 0;
+var I = [];
+var O = n.__b;
+var V = n.__r;
+var q = n.diffed;
+var B = n.__c;
+var $ = n.unmount;
+function j(e2, _2) {
+  n.__h && n.__h(N, e2, R || _2), R = 0;
+  var t2 = N.__H || (N.__H = { __: [], __h: [] });
+  return e2 >= t2.__.length && t2.__.push({}), t2.__[e2];
+}
+function G(e2) {
+  return R = 1, z(ie, e2);
+}
+function z(e2, n2, _2) {
+  var t2 = j(L++, 2);
+  return t2.t = e2, t2.__c || (t2.__ = [_2 ? _2(n2) : ie(void 0, n2), function(e3) {
+    var n3 = t2.t(t2.__[0], e3);
+    t2.__[0] !== n3 && (t2.__ = [n3, t2.__[1]], t2.__c.setState({}));
+  }], t2.__c = N), t2.__;
+}
+function J(e2, _2) {
+  var t2 = j(L++, 3);
+  !n.__s && le(t2.__H, _2) && (t2.__ = e2, t2.__H = _2, N.__H.__h.push(t2));
+}
+function Q(e2) {
+  return R = 5, Y(function() {
+    return { current: e2 };
+  }, []);
+}
+function Y(e2, n2) {
+  var _2 = j(L++, 7);
+  return le(_2.__H, n2) && (_2.__ = e2(), _2.__H = n2, _2.__h = e2), _2.__;
+}
+function te() {
+  I.forEach(function(e2) {
+    if (e2.__P) try {
+      e2.__H.__h.forEach(re), e2.__H.__h.forEach(ue), e2.__H.__h = [];
+    } catch (_2) {
+      e2.__H.__h = [], n.__e(_2, e2.__v);
+    }
+  }), I = [];
+}
+n.__b = function(e2) {
+  N = null, O && O(e2);
+}, n.__r = function(e2) {
+  V && V(e2), L = 0;
+  var n2 = (N = e2.__c).__H;
+  n2 && (n2.__h.forEach(re), n2.__h.forEach(ue), n2.__h = []);
+}, n.diffed = function(e2) {
+  q && q(e2);
+  var _2 = e2.__c;
+  _2 && _2.__H && _2.__H.__h.length && (1 !== I.push(_2) && W === n.requestAnimationFrame || ((W = n.requestAnimationFrame) || function(e3) {
+    var n2, _3 = function() {
+      clearTimeout(t2), oe && cancelAnimationFrame(n2), setTimeout(e3);
+    }, t2 = setTimeout(_3, 100);
+    oe && (n2 = requestAnimationFrame(_3));
+  })(te)), N = void 0;
+}, n.__c = function(e2, _2) {
+  _2.some(function(e3) {
+    try {
+      e3.__h.forEach(re), e3.__h = e3.__h.filter(function(e4) {
+        return !e4.__ || ue(e4);
+      });
+    } catch (t2) {
+      _2.some(function(e4) {
+        e4.__h && (e4.__h = []);
+      }), _2 = [], n.__e(t2, e3.__v);
+    }
+  }), B && B(e2, _2);
+}, n.unmount = function(e2) {
+  $ && $(e2);
+  var _2 = e2.__c;
+  if (_2 && _2.__H) try {
+    _2.__H.__.forEach(re);
+  } catch (e3) {
+    n.__e(e3, _2.__v);
+  }
+};
+var oe = "function" == typeof requestAnimationFrame;
+function re(e2) {
+  var n2 = N;
+  "function" == typeof e2.__c && e2.__c(), N = n2;
+}
+function ue(e2) {
+  var n2 = N;
+  e2.__c = e2.__(), N = n2;
+}
+function le(e2, n2) {
+  return !e2 || e2.length !== n2.length || n2.some(function(n3, _2) {
+    return n3 !== e2[_2];
+  });
+}
+function ie(e2, n2) {
+  return "function" == typeof n2 ? n2(e2) : n2;
+}
+var ce = function(e2, n2, _2, t2) {
+  var o2;
+  n2[0] = 0;
+  for (var r2 = 1; r2 < n2.length; r2++) {
+    var u2 = n2[r2++], l2 = n2[r2] ? (n2[0] |= u2 ? 1 : 2, _2[n2[r2++]]) : n2[++r2];
+    3 === u2 ? t2[0] = l2 : 4 === u2 ? t2[1] = Object.assign(t2[1] || {}, l2) : 5 === u2 ? (t2[1] = t2[1] || {})[n2[++r2]] = l2 : 6 === u2 ? t2[1][n2[++r2]] += l2 + "" : u2 ? (o2 = e2.apply(l2, ce(e2, l2, _2, ["", null])), t2.push(o2), l2[0] ? n2[0] |= 2 : (n2[r2 - 2] = 0, n2[r2] = o2)) : t2.push(l2);
+  }
+  return t2;
+};
+var se = /* @__PURE__ */ new Map();
+var fe = function(e2) {
+  var n2 = se.get(this);
+  return n2 || (n2 = /* @__PURE__ */ new Map(), se.set(this, n2)), (n2 = ce(this, n2.get(e2) || (n2.set(e2, n2 = (function(e3) {
+    for (var n3, _2, t2 = 1, o2 = "", r2 = "", u2 = [0], l2 = function(e4) {
+      1 === t2 && (e4 || (o2 = o2.replace(/^\s*\n\s*|\s*\n\s*$/g, ""))) ? u2.push(0, e4, o2) : 3 === t2 && (e4 || o2) ? (u2.push(3, e4, o2), t2 = 2) : 2 === t2 && "..." === o2 && e4 ? u2.push(4, e4, 0) : 2 === t2 && o2 && !e4 ? u2.push(5, 0, true, o2) : t2 >= 5 && ((o2 || !e4 && 5 === t2) && (u2.push(t2, 0, o2, _2), t2 = 6), e4 && (u2.push(t2, e4, 0, _2), t2 = 6)), o2 = "";
+    }, i2 = 0; i2 < e3.length; i2++) {
+      i2 && (1 === t2 && l2(), l2(i2));
+      for (var c2 = 0; c2 < e3[i2].length; c2++) n3 = e3[i2][c2], 1 === t2 ? "<" === n3 ? (l2(), u2 = [u2], t2 = 3) : o2 += n3 : 4 === t2 ? "--" === o2 && ">" === n3 ? (t2 = 1, o2 = "") : o2 = n3 + o2[0] : r2 ? n3 === r2 ? r2 = "" : o2 += n3 : '"' === n3 || "'" === n3 ? r2 = n3 : ">" === n3 ? (l2(), t2 = 1) : t2 && ("=" === n3 ? (t2 = 5, _2 = o2, o2 = "") : "/" === n3 && (t2 < 5 || ">" === e3[i2][c2 + 1]) ? (l2(), 3 === t2 && (u2 = u2[0]), t2 = u2, (u2 = u2[0]).push(2, 0, t2), t2 = 0) : " " === n3 || "	" === n3 || "\n" === n3 || "\r" === n3 ? (l2(), t2 = 2) : o2 += n3), 3 === t2 && "!--" === o2 && (t2 = 4, u2 = u2[0]);
+    }
+    return l2(), u2;
+  })(e2)), n2), arguments, [])).length > 1 ? n2 : n2[0];
+}.bind(a);
+
+// config.js
+var firebaseConfig = globalThis.FIREBASE_CONFIG ?? null;
+
+// js/store.js
+var SDK = "https://www.gstatic.com/firebasejs/13.5.1";
+async function createStore(config) {
+  return config ? firebaseStore(config) : demoStore();
+}
+function demoStore(storage = globalThis.localStorage) {
+  const KEY2 = "kalf-demo", listeners = /* @__PURE__ */ new Set();
+  const read = () => JSON.parse(storage.getItem(KEY2) || "{}");
+  const emit = () => listeners.forEach((f2) => f2());
+  globalThis.addEventListener?.("storage", (e2) => e2.key === KEY2 && emit());
+  const user = { email: "demo@kalf.local", name: "Demo", role: "admin" };
+  let queue = Promise.resolve();
+  return {
+    demo: true,
+    user: () => user,
+    onUser(cb) {
+      cb(user);
+      return () => {
+      };
+    },
+    signIn() {
+    },
+    signOut() {
+    },
+    signInEmail() {
+    },
+    register() {
+    },
+    resetPassword() {
+    },
+    checkVerified() {
+    },
+    watch(path, cb) {
+      const f2 = () => cb(read()[path] ?? null);
+      listeners.add(f2);
+      f2();
+      return () => listeners.delete(f2);
+    },
+    run(work) {
+      const job = queue.then(async () => {
+        const db = read(), writes = {};
+        const result = await work({ get: async (p2) => db[p2] ?? null, set: (p2, v2) => {
+          writes[p2] = v2;
+        } });
+        storage.setItem(KEY2, JSON.stringify({ ...read(), ...writes }));
+        emit();
+        return result;
+      });
+      queue = job.catch(() => {
+      });
+      return job;
+    },
+    async list(name) {
+      return Object.entries(read()).filter(([k2]) => k2.startsWith(`${name}/`)).map(([k2, v2]) => ({ id: k2.slice(name.length + 1), ...v2 }));
+    },
+    async setDoc(path, value) {
+      storage.setItem(KEY2, JSON.stringify({ ...read(), [path]: value }));
+    },
+    async deleteDoc(path) {
+      const db = read();
+      delete db[path];
+      storage.setItem(KEY2, JSON.stringify(db));
+    },
+    async deleteAll(name) {
+      const db = read();
+      for (const k2 of Object.keys(db)) if (k2.startsWith(`${name}/`)) delete db[k2];
+      storage.setItem(KEY2, JSON.stringify(db));
+    }
+  };
+}
+async function firebaseStore(config) {
+  const [{ initializeApp }, A2, F] = await Promise.all([
+    import(`${SDK}/firebase-app.js`),
+    import(`${SDK}/firebase-auth.js`),
+    import(`${SDK}/firebase-firestore.js`)
+  ]);
+  const app = initializeApp(config), auth = A2.getAuth(app), db = F.getFirestore(app);
+  const ref = (path) => F.doc(db, ...path.split("/"));
+  let current = null;
+  const listeners = /* @__PURE__ */ new Set();
+  let stopRole = () => {
+  };
+  auth.languageCode = "nl";
+  const follow = (account) => {
+    stopRole();
+    const publish = (role) => {
+      current = account ? { email: account.email.toLowerCase(), name: account.displayName || account.email, role, unverified: !account.emailVerified } : null;
+      listeners.forEach((f2) => f2(current));
+    };
+    if (!account?.emailVerified) return publish(null);
+    stopRole = F.onSnapshot(ref(`staff/${account.email.toLowerCase()}`), (s2) => publish(s2.data()?.role || null), () => publish(null));
+  };
+  A2.onAuthStateChanged(auth, follow);
+  let ready = false;
+  const first = new Promise((resolve) => listeners.add(() => {
+    if (!ready) {
+      ready = true;
+      resolve();
+    }
+  }));
+  return {
+    demo: false,
+    user: () => current,
+    onUser(cb) {
+      listeners.add(cb);
+      first.then(() => cb(current));
+      return () => listeners.delete(cb);
+    },
+    signIn: () => A2.signInWithPopup(auth, new A2.GoogleAuthProvider()),
+    signOut: () => A2.signOut(auth),
+    signInEmail: (email, password) => A2.signInWithEmailAndPassword(auth, email, password),
+    async register(email, password) {
+      const { user } = await A2.createUserWithEmailAndPassword(auth, email, password);
+      await A2.sendEmailVerification(user);
+    },
+    resetPassword: (email) => A2.sendPasswordResetEmail(auth, email),
+    async checkVerified() {
+      await auth.currentUser.reload();
+      if (!auth.currentUser.emailVerified) throw new Error("Nog niet bevestigd. Klik eerst op de link in de mail.");
+      await auth.currentUser.getIdToken(true);
+      follow(auth.currentUser);
+    },
+    resendVerification: () => A2.sendEmailVerification(auth.currentUser),
+    watch: (path, cb, onError) => F.onSnapshot(ref(path), (s2) => cb(s2.exists() ? s2.data() : null), onError),
+    run: (work) => F.runTransaction(db, (tx) => work({
+      get: async (p2) => {
+        const s2 = await tx.get(ref(p2));
+        return s2.exists() ? s2.data() : null;
+      },
+      set: (p2, v2) => {
+        tx.set(ref(p2), v2);
+      }
+    })),
+    async list(name) {
+      return (await F.getDocs(F.collection(db, name))).docs.map((d2) => ({ id: d2.id, ...d2.data() }));
+    },
+    setDoc: (path, value) => F.setDoc(ref(path), value),
+    deleteDoc: (path) => F.deleteDoc(ref(path)),
+    // Rechtstreeks van de server lezen en in blokken wissen (maximaal 500 per blok).
+    async deleteAll(name) {
+      const { docs } = await F.getDocsFromServer(F.collection(db, name));
+      for (let i2 = 0; i2 < docs.length; i2 += 400) {
+        const batch = F.writeBatch(db);
+        docs.slice(i2, i2 + 400).forEach((d2) => batch.delete(d2.ref));
+        await batch.commit();
+      }
+    }
+  };
+}
+
+// js/logic.js
+var DEFAULT_SETTINGS = { increase: 1e3, negTotal: 400, maxMove: 1e4, crashDrop: 15, crashSeconds: 30, soundSeconds: 5 };
+var emptyMarket = () => ({ status: "draft", eventId: null, rev: 0, settings: { ...DEFAULT_SETTINGS }, drinks: {}, moves: [], lastMove: null, lastSale: null, crash: null });
+var MarketError = class extends Error {
+};
+var fail = (m2) => {
+  throw new MarketError(m2);
+};
+var copy = (o2) => JSON.parse(JSON.stringify(o2));
+var eveningResult = (m2) => Object.values(m2.drinks).reduce((t2, d2) => t2 + (d2.result || 0), 0);
+var activeDrinks = (m2) => Object.entries(m2.drinks).filter(([, d2]) => d2.active).map(([id, d2]) => ({ id, ...d2 })).sort((a2, b2) => a2.category.localeCompare(b2.category) || a2.name.localeCompare(b2.name));
+function roundPrice(cents, min, max) {
+  const lo = Math.ceil(min / 10) * 10, hi = Math.floor(max / 10) * 10;
+  if (lo > hi) fail("Tussen de minimum- en maximumprijs past geen veelvoud van €0,10.");
+  return Math.min(hi, Math.max(lo, Math.floor((cents + 5) / 10) * 10));
+}
+var priceFor = (d2, index) => roundPrice(d2.base * index / 1e5, d2.min, d2.max);
+var floorIndex = (d2) => Math.ceil(Math.ceil(d2.min / 10) * 10 * 1e5 / d2.base);
+function distributeDrop(total, recipients) {
+  const drops = Object.fromEntries(recipients.map((r2) => [r2.id, 0]));
+  let remaining = Math.round(total);
+  let open = recipients.map((r2) => ({ id: r2.id, room: Math.max(0, Math.floor(r2.room)) })).filter((r2) => r2.room > 0);
+  while (remaining > 0 && open.length) {
+    const base = Math.floor(remaining / open.length), extra = remaining % open.length;
+    let used = 0;
+    const next = [];
+    open.forEach((r2, i2) => {
+      const take = Math.min(r2.room, base + (i2 < extra ? 1 : 0));
+      drops[r2.id] += take;
+      used += take;
+      if (r2.room > take) next.push({ id: r2.id, room: r2.room - take });
+    });
+    if (!used) break;
+    remaining -= used;
+    open = next;
+  }
+  return drops;
+}
+var split = (total, n2) => Array.from({ length: n2 }, (_2, i2) => Math.floor(total / n2) + (i2 < total % n2 ? 1 : 0));
+var snapshot = (m2) => Object.fromEntries(Object.entries(m2.drinks).map(([id, d2]) => [id, d2.price]));
+function diff(before, m2) {
+  return Object.entries(m2.drinks).filter(([id, d2]) => before[id] !== void 0 && before[id] !== d2.price).map(([id, d2]) => ({ drinkId: id, name: d2.name, from: before[id], to: d2.price }));
+}
+function record(m2, now) {
+  const p2 = Object.fromEntries(activeDrinks(m2).map((d2) => [d2.id, d2.price]));
+  m2.moves = [...m2.moves, { t: now, p: p2 }].slice(-150);
+}
+function sell(market, items, now) {
+  if (market.status !== "live") fail("De markt is niet open.");
+  const wanted = /* @__PURE__ */ new Map();
+  for (const { drinkId, qty } of items) {
+    if (!Number.isInteger(qty) || qty < 1) fail("Ongeldig aantal.");
+    wanted.set(drinkId, (wanted.get(drinkId) || 0) + qty);
+  }
+  const count = [...wanted.values()].reduce((a2, b2) => a2 + b2, 0);
+  if (!count || count > 100) fail("Een bestelling bevat 1 tot en met 100 drankjes.");
+  for (const id of wanted.keys()) if (!market.drinks[id]?.active) fail("Een drankje is niet meer beschikbaar.");
+  const m2 = copy(market), s2 = m2.settings, start = snapshot(market);
+  const lines = [];
+  for (const [id, qty] of wanted) {
+    const unitCents = market.drinks[id].price;
+    const cap = s2.maxMove > 0 ? s2.maxMove : Infinity;
+    const rawUp = s2.increase * qty, up = Math.min(rawUp, cap);
+    const down = rawUp > 0 ? Math.round(s2.negTotal * qty * up / rawUp) : s2.negTotal * qty;
+    const ups = split(up, qty), downs = split(down, qty);
+    for (let u2 = 0; u2 < qty; u2++) {
+      const others = activeDrinks(m2).filter((d2) => d2.id !== id);
+      const drops = distributeDrop(downs[u2], others.map((d2) => ({ id: d2.id, room: d2.index - floorIndex(d2) })));
+      const bought = m2.drinks[id];
+      bought.index += ups[u2];
+      bought.price = Math.max(bought.price, priceFor(bought, bought.index));
+      for (const o2 of others) {
+        if (!drops[o2.id]) continue;
+        const d2 = m2.drinks[o2.id];
+        d2.index -= drops[o2.id];
+        d2.price = Math.min(d2.price, priceFor(d2, d2.index));
+      }
+    }
+    m2.drinks[id].count += qty;
+    m2.drinks[id].result = (m2.drinks[id].result || 0) + qty * (unitCents - m2.drinks[id].base);
+    lines.push({ drinkId: id, name: m2.drinks[id].name, category: m2.drinks[id].category, qty, unitCents, baseCents: m2.drinks[id].base });
+  }
+  for (const l2 of lines) l2.resultingCents = m2.drinks[l2.drinkId].price;
+  for (const [id, d2] of Object.entries(m2.drinks)) d2.prev = d2.price !== start[id] ? start[id] : d2.prev;
+  const changes = diff(start, m2);
+  record(m2, now);
+  if (changes.length) m2.lastMove = { t: now, changes };
+  return { market: m2, lines, changes, total: lines.reduce((t2, l2) => t2 + l2.unitCents * l2.qty, 0) };
+}
+function rememberSale(before, after, orderId) {
+  after.rev = before.rev + 1;
+  after.lastSale = { orderId, rev: after.rev, drinks: before.drinks, lastMove: before.lastMove };
+}
+var canUndo = (m2) => !!m2.lastSale && m2.lastSale.rev === m2.rev && (m2.status === "live" || m2.status === "paused");
+function undo(market, now) {
+  if (!canUndo(market)) fail("Deze verkoop kan niet meer ongedaan gemaakt worden.");
+  const m2 = copy(market), start = snapshot(market);
+  m2.drinks = m2.lastSale.drinks;
+  m2.lastMove = m2.lastSale.lastMove;
+  m2.lastSale = null;
+  m2.rev += 1;
+  record(m2, now);
+  return { market: m2, changes: diff(start, m2) };
+}
+function control(market, action, now) {
+  const m2 = copy(market), start = snapshot(market);
+  if (action === "start") {
+    if (m2.status === "live" || m2.status === "paused") fail("Er loopt al een avond.");
+    if (!activeDrinks(m2).length) fail("Voeg eerst drankjes toe.");
+    for (const d2 of Object.values(m2.drinks)) {
+      d2.index = 1e5;
+      d2.count = 0;
+      d2.result = 0;
+      d2.price = d2.prev = priceFor(d2, 1e5);
+    }
+    m2.status = "live";
+    m2.eventId = `avond-${now}`;
+    m2.moves = [];
+    m2.lastMove = null;
+    m2.lastSale = null;
+    m2.crash = null;
+    m2.rev += 1;
+    record(m2, now);
+  } else if (action === "pause" && m2.status === "live") m2.status = "paused";
+  else if (action === "resume" && m2.status === "paused") m2.status = "live";
+  else if (action === "end" && (m2.status === "live" || m2.status === "paused")) {
+    m2.status = "ended";
+    m2.crash = null;
+  } else if (action === "reset") {
+    for (const d2 of Object.values(m2.drinks)) {
+      d2.index = 1e5;
+      d2.count = 0;
+      d2.result = 0;
+      d2.price = d2.prev = priceFor(d2, 1e5);
+    }
+    Object.assign(m2, { status: "draft", eventId: null, moves: [], lastMove: null, lastSale: null, crash: null, rev: m2.rev + 1 });
+  } else fail("Dat kan niet in de huidige marktstatus.");
+  return { market: m2, changes: diff(start, m2) };
+}
+function crash(market, message, now) {
+  if (market.status !== "live") fail("Start eerst de markt.");
+  if (market.crash && market.crash.until > now) fail("Er is al een crash bezig.");
+  const m2 = copy(market), start = snapshot(market), pct = m2.settings.crashDrop;
+  for (const d2 of activeDrinks(m2)) {
+    const x2 = m2.drinks[d2.id];
+    x2.index = Math.round(x2.index * (100 - pct) / 100);
+    const price = Math.min(x2.price, priceFor(x2, x2.index));
+    if (price !== x2.price) {
+      x2.prev = x2.price;
+      x2.price = price;
+    }
+  }
+  const changes = diff(start, m2);
+  m2.crash = { until: now + m2.settings.crashSeconds * 1e3, message: message || "Marktcrash!", pct };
+  m2.rev += 1;
+  m2.lastMove = { t: now, changes };
+  record(m2, now);
+  return { market: m2, changes };
+}
+function validateDrink(f2) {
+  const d2 = { name: String(f2.name || "").trim(), category: String(f2.category || "").trim(), base: f2.base, min: f2.min, max: f2.max };
+  if (!d2.name || !d2.category) fail("Vul een naam en categorie in.");
+  if (![d2.base, d2.min, d2.max].every((v2) => Number.isInteger(v2) && v2 > 0)) fail("Vul geldige prijzen in.");
+  if (!(d2.min <= d2.base && d2.base <= d2.max)) fail("Zorg dat minimum ≤ startprijs ≤ maximum.");
+  roundPrice(d2.base, d2.min, d2.max);
+  return d2;
+}
+var DEFAULT_CATEGORIES = ["Bier", "Frisdrank", "Wijn", "Eten", "Overige"];
+var categoriesOf = (m2) => [.../* @__PURE__ */ new Set([...m2.categories ?? DEFAULT_CATEGORIES, ...activeDrinks(m2).map((d2) => d2.category)])];
+function addCategory(market, name) {
+  const n2 = String(name || "").trim();
+  if (!n2 || n2.length > 30) fail("Geef een naam van 1 tot 30 tekens.");
+  if (categoriesOf(market).some((c2) => c2.toLowerCase() === n2.toLowerCase())) fail(`"${n2}" bestaat al.`);
+  return { market: { ...copy(market), categories: [...categoriesOf(market), n2] }, changes: [] };
+}
+function removeCategory(market, name) {
+  const used = activeDrinks(market).filter((d2) => d2.category === name);
+  if (used.length) fail(`"${name}" wordt nog gebruikt door ${used.map((d2) => d2.name).join(", ")}. Geef die eerst een andere categorie.`);
+  return { market: { ...copy(market), categories: categoriesOf(market).filter((c2) => c2 !== name) }, changes: [] };
+}
+function saveDrink(market, id, fields) {
+  const m2 = copy(market), d2 = validateDrink(fields), old = m2.drinks[id], start = snapshot(market);
+  if (!old) {
+    const price = priceFor(d2, 1e5);
+    m2.drinks[id] = { ...d2, index: 1e5, price, prev: price, count: 0, active: true };
+  } else {
+    const index = old.base === d2.base ? old.index : 1e5;
+    const price = old.base === d2.base ? roundPrice(old.price, d2.min, d2.max) : priceFor(d2, 1e5);
+    m2.drinks[id] = { ...old, ...d2, index, price, prev: old.price };
+  }
+  m2.categories = [.../* @__PURE__ */ new Set([...categoriesOf(market), d2.category])];
+  m2.rev += 1;
+  return { market: m2, changes: diff(start, m2) };
+}
+function removeDrink(market, id) {
+  const m2 = copy(market);
+  if (!m2.drinks[id]) fail("Drankje niet gevonden.");
+  m2.drinks[id].active = false;
+  m2.rev += 1;
+  return { market: m2, changes: [] };
+}
+function saveSettings(market, s2) {
+  const ok = Number.isInteger(s2.increase) && s2.increase > 0 && Number.isInteger(s2.negTotal) && s2.negTotal >= 0 && Number.isInteger(s2.maxMove) && s2.maxMove >= 0 && Number.isInteger(s2.crashDrop) && s2.crashDrop >= 1 && s2.crashDrop <= 90 && Number.isInteger(s2.crashSeconds) && s2.crashSeconds >= 5 && s2.crashSeconds <= 600 && Number.isInteger(s2.soundSeconds) && s2.soundSeconds >= 1 && s2.soundSeconds <= 120;
+  if (!ok) fail("Controleer de instellingen (crash 1–90%, melding 5–600 seconden, bel 1–120 seconden).");
+  return { market: { ...copy(market), settings: { ...s2 } }, changes: [] };
+}
+function statistics(orders, drinks = {}) {
+  const per = /* @__PURE__ */ new Map();
+  let sales = 0, revenue = 0, result = 0;
+  for (const o2 of orders.filter((o3) => !o3.reversedAt)) for (const l2 of o2.lines) {
+    const r2 = per.get(l2.name) || { name: l2.name, sales: 0, revenue: 0, low: l2.unitCents, high: l2.unitCents, result: 0 };
+    const gain = l2.qty * (l2.unitCents - (l2.baseCents ?? drinks[l2.drinkId]?.base ?? l2.unitCents));
+    r2.result += gain;
+    result += gain;
+    r2.sales += l2.qty;
+    r2.revenue += l2.qty * l2.unitCents;
+    r2.low = Math.min(r2.low, l2.unitCents);
+    r2.high = Math.max(r2.high, l2.unitCents);
+    per.set(l2.name, r2);
+    sales += l2.qty;
+    revenue += l2.qty * l2.unitCents;
+  }
+  return { sales, revenue, result, average: sales ? Math.round(revenue / sales) : 0, perDrink: [...per.values()].sort((a2, b2) => b2.revenue - a2.revenue) };
+}
+function toCsv(rows2) {
+  const cell = (v2) => {
+    let s2 = String(v2 ?? "");
+    if (/^[=+\-@]/.test(s2)) s2 = `'${s2}`;
+    return `"${s2.replace(/"/g, '""')}"`;
+  };
+  return "\uFEFF" + rows2.map((r2) => r2.map(cell).join(";")).join("\r\n");
+}
+
+// js/actions.js
+var MARKET = "kalf/market";
+var newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function createActions(store) {
+  const readMarket = async (tx) => ({ ...emptyMarket(), ...await tx.get(MARKET) });
+  const logChanges = (tx, m2, reason, changes, now) => {
+    if (changes.length) tx.set(`log/${newId()}`, { eventId: m2.eventId, at: now, reason, changes });
+  };
+  const change = (reason, fn) => store.run(async (tx) => {
+    const now = Date.now(), res = fn(await readMarket(tx), now);
+    tx.set(MARKET, res.market);
+    logChanges(tx, res.market, reason, res.changes, now);
+  });
+  return {
+    // orderId blijft gelijk bij opnieuw proberen, zodat een bestelling nooit dubbel telt.
+    sell: (items, orderId) => store.run(async (tx) => {
+      const before = await readMarket(tx);
+      if (before.lastSale?.orderId === orderId) return { replayed: true };
+      const now = Date.now(), res = sell(before, items, now);
+      rememberSale(before, res.market, orderId);
+      tx.set(MARKET, res.market);
+      tx.set(`orders/${orderId}`, { eventId: before.eventId, at: now, by: store.user().email, lines: res.lines, changes: res.changes, total: res.total, reversedAt: null });
+      return { total: res.total };
+    }),
+    undo: () => store.run(async (tx) => {
+      const before = await readMarket(tx), now = Date.now(), res = undo(before, now);
+      const path = `orders/${before.lastSale.orderId}`, order = await tx.get(path);
+      if (!order || order.reversedAt) throw new MarketError("Deze verkoop is al teruggedraaid.");
+      tx.set(MARKET, res.market);
+      tx.set(path, { ...order, reversedAt: now });
+    }),
+    control: (action) => store.run(async (tx) => {
+      const before = await readMarket(tx), now = Date.now(), res = control(before, action, now);
+      const ending = before.eventId && (action === "end" || action === "reset");
+      const event = ending ? await tx.get(`events/${before.eventId}`) : null;
+      tx.set(MARKET, res.market);
+      if (action === "start") tx.set(`events/${res.market.eventId}`, { name: `Avond ${new Date(now).toLocaleString("nl-BE")}`, start: now, end: null });
+      if (event && !event.end) tx.set(`events/${before.eventId}`, { ...event, end: now });
+      logChanges(tx, res.market, action === "start" ? "Startkoers" : "Marktreset", res.changes, now);
+    }),
+    crash: (message) => store.run(async (tx) => {
+      const before = await readMarket(tx), now = Date.now(), res = crash(before, message, now);
+      tx.set(MARKET, res.market);
+      logChanges(tx, res.market, "Marktcrash", res.changes, now);
+      tx.set(`crashes/${newId()}`, { eventId: before.eventId, at: now, pct: res.market.crash.pct, message: res.market.crash.message, changes: res.changes, by: store.user().email });
+    }),
+    // Wist alle verkopen. Drankjes, prijzen en gebruikers blijven staan.
+    async wipeSales() {
+      await store.run(async (tx) => {
+        const m2 = await readMarket(tx);
+        for (const d2 of Object.values(m2.drinks)) {
+          d2.count = 0;
+          d2.result = 0;
+        }
+        tx.set(MARKET, { ...m2, lastSale: null, rev: m2.rev + 1 });
+      });
+      await store.deleteAll("orders");
+    },
+    addCategory: (name) => change("Categorie toegevoegd", (m2) => addCategory(m2, name)),
+    removeCategory: (name) => change("Categorie verwijderd", (m2) => removeCategory(m2, name)),
+    wipeLog: () => store.deleteAll("log"),
+    saveDrink: (id, fields) => change("Handmatige koerswijziging", (m2) => saveDrink(m2, id || `d${newId()}`, fields)),
+    removeDrink: (id) => change("Drankje verwijderd", (m2) => removeDrink(m2, id)),
+    saveSettings: (s2) => change("Instellingen", (m2) => saveSettings(m2, s2)),
+    // Meerdere drankjes in één keer (import): alles of niets.
+    importDrinks: (list) => change("Import", (m2) => list.reduce((acc, f2, i2) => saveDrink(acc.market, `d${Date.now()}-${i2}`, f2), { market: m2, changes: [] }))
+  };
+}
+
+// js/ui.js
+var euro = (c2) => new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" }).format(c2 / 100);
+var time = (t2) => new Date(t2).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "medium" });
+var STATUS = { draft: "Nog niet gestart", live: "Handel is open", paused: "Handel is gepauzeerd", ended: "Avond afgesloten" };
+var AUTH_ERRORS = {
+  "auth/invalid-credential": "E-mailadres of wachtwoord klopt niet.",
+  "auth/email-already-in-use": 'Er bestaat al een account met dit adres. Meld je aan of kies "Wachtwoord vergeten".',
+  "auth/weak-password": "Kies een wachtwoord van minstens 6 tekens.",
+  "auth/invalid-email": "Dit is geen geldig e-mailadres.",
+  "auth/too-many-requests": "Te veel pogingen. Wacht even en probeer opnieuw.",
+  "auth/operation-not-allowed": "Aanmelden met e-mail staat nog uit in Firebase.",
+  "auth/popup-closed-by-user": "Het aanmeldvenster werd gesloten."
+};
+function errorText(e2) {
+  if (AUTH_ERRORS[e2?.code]) return AUTH_ERRORS[e2.code];
+  if (e2?.code === "permission-denied") return "Geen toegang. Controleer je rol in Firebase.";
+  if (e2?.code === "unavailable") return "Geen verbinding. Er is niets opgeslagen.";
+  return e2?.message || "Er ging iets mis.";
+}
+function useAction() {
+  const [busy, setBusy] = G(false), [error, setError] = G("");
+  const run = async (fn) => {
+    if (busy) return false;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      return true;
+    } catch (e2) {
+      console.error(e2);
+      setError(errorText(e2));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, run, note: error && fe`<p class="error" role="alert">${error}</p>` };
+}
+function Delta({ d: d2 }) {
+  const diff2 = d2.price - d2.prev;
+  return fe`<span class=${`delta ${diff2 > 0 ? "up" : diff2 < 0 ? "down" : ""}`}>${diff2 > 0 ? "▲" : diff2 < 0 ? "▼" : "—"} ${diff2 ? euro(Math.abs(diff2)) : ""}</span>`;
+}
+var signed = (c2) => fe`<span class=${`delta ${c2 > 0 ? "up" : c2 < 0 ? "down" : ""}`}>${c2 > 0 ? "+" : c2 < 0 ? "−" : ""}${euro(Math.abs(c2))}</span>`;
+var COLORS = ["#e66a4e", "#247b83", "#c79235", "#725f91", "#56885c", "#c05276", "#3b6fb6", "#8a6d3b"];
+function Chart({ moves, drinks }) {
+  if (moves.length < 2) return fe`<p class="muted">De grafiek verschijnt na de eerste verkoop.</p>`;
+  const all = moves.flatMap((m2) => drinks.map((d2) => m2.p[d2.id]).filter((v2) => v2 !== void 0));
+  const min = Math.min(...all), max = Math.max(...all), range = Math.max(10, max - min);
+  const x2 = (i2) => 60 + i2 * 630 / (moves.length - 1), y2 = (v2) => 250 - (v2 - min) / range * 230;
+  return fe`<div class="card">
+    <svg viewBox="0 0 700 260" role="img" aria-label="Koersverloop per drankje">
+      ${[min, (min + max) / 2, max].map((v2) => fe`<line x1="55" x2="695" y1=${y2(v2)} y2=${y2(v2)} class="grid-line"/><text x="0" y=${y2(v2) + 4}>${euro(v2)}</text>`)}
+      ${drinks.map((d2, n2) => fe`<polyline fill="none" stroke=${COLORS[n2 % 8]} stroke-width="3" points=${moves.map((m2, i2) => m2.p[d2.id] === void 0 ? "" : `${x2(i2)},${y2(m2.p[d2.id])}`).join(" ")}/>`)}
+    </svg>
+    <div class="legend">${drinks.map((d2, n2) => fe`<span><i style=${{ background: COLORS[n2 % 8] }}></i>${d2.name}</span>`)}</div>
+  </div>`;
+}
+function download(name, text) {
+  const a2 = document.createElement("a");
+  a2.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a2.download = name;
+  a2.click();
+  setTimeout(() => URL.revokeObjectURL(a2.href), 1e3);
+}
+
+// js/admin.js
+var toCents = (v2) => Math.round(Number(String(v2).replace(",", ".")) * 100);
+var fromCents = (c2) => (c2 / 100).toFixed(2);
+var formValues = (e2) => Object.fromEntries(new FormData(e2.target));
+function DrinkForm({ drink, actions, categories, close }) {
+  const { busy, run, note } = useAction();
+  const options = categories.length ? categories : ["Overige"];
+  const [category, setCategory] = G(drink?.category ?? options[0]);
+  const submit = async (e2) => {
+    e2.preventDefault();
+    const f2 = formValues(e2);
+    if (await run(() => actions.saveDrink(drink?.id, { ...f2, base: toCents(f2.base), min: toCents(f2.min), max: toCents(f2.max) }))) close();
+  };
+  const field = (name, label, value, extra = {}) => fe`<label>${label}<input name=${name} defaultValue=${value} required ...${extra}/></label>`;
+  return fe`<div class="modal"><form class="card" onSubmit=${submit}>
+    <h2>${drink ? "Drankje bewerken" : "Nieuw drankje"}</h2>
+    ${field("name", "Naam", drink?.name)}<label>Categorie<select name="category" value=${category} onChange=${(e2) => setCategory(e2.target.value)}>
+      ${options.map((c2) => fe`<option value=${c2}>${c2}</option>`)}</select></label>
+    ${field("base", "Startprijs (€)", drink ? fromCents(drink.base) : "", { inputmode: "decimal" })}
+    ${field("min", "Minimumprijs (€)", drink ? fromCents(drink.min) : "", { inputmode: "decimal" })}
+    ${field("max", "Maximumprijs (€)", drink ? fromCents(drink.max) : "", { inputmode: "decimal" })}
+    ${note}<div class="row"><button type="button" onClick=${close}>Annuleren</button><button class="primary" disabled=${busy}>Opslaan</button></div>
+  </form></div>`;
+}
+function parseImport(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new MarketError("Dit is geen geldige JSON.");
+  }
+  const list = (Array.isArray(data) ? data : data.drinks || []).filter((d2) => d2.active !== false);
+  if (!list.length) throw new MarketError("Geen drankjes gevonden.");
+  return list.map((d2) => ({ name: d2.name, category: d2.category, base: toCents(d2.startingPrice), min: toCents(d2.minPrice), max: toCents(d2.maxPrice) }));
+}
+function Overview({ market, actions }) {
+  const [editing, setEditing] = G(null), [json, setJson] = G("");
+  const { busy, run, note } = useAction();
+  const cats = useAction();
+  const drinks = activeDrinks(market), s2 = market.settings, open = market.status === "live" || market.status === "paused";
+  const act = (name, question) => (!question || confirm(question)) && run(() => actions.control(name));
+  const saveSettings2 = (e2) => {
+    e2.preventDefault();
+    const f2 = formValues(e2), points = (v2) => Math.round(Number(String(v2).replace(",", ".")) * 1e3);
+    run(() => actions.saveSettings({ increase: points(f2.increase), negTotal: points(f2.negTotal), maxMove: points(f2.maxMove), crashDrop: Number(f2.crashDrop), crashSeconds: Number(f2.crashSeconds), soundSeconds: Number(f2.soundSeconds) }));
+  };
+  return fe`
+    <section class="card"><h2>${STATUS[market.status]}</h2><div class="row wrap">
+      ${!open && fe`<button class="primary" disabled=${busy} onClick=${() => act("start")}>Markt starten</button>`}
+      ${market.status === "live" && fe`<button disabled=${busy} onClick=${() => act("pause")}>Pauzeren</button>`}
+      ${market.status === "paused" && fe`<button class="primary" disabled=${busy} onClick=${() => act("resume")}>Hervatten</button>`}
+      ${open && fe`<button disabled=${busy} onClick=${() => act("end", "Avond beëindigen?")}>Markt beëindigen</button>`}
+      <button disabled=${busy} onClick=${() => act("reset", "Prijzen terug naar start en de lopende avond afsluiten? Het archief blijft bewaard.")}>Resetten</button>
+      <button class="danger" disabled=${busy || market.status !== "live"} onClick=${() => confirm(`Marktcrash van ${s2.crashDrop}% uitvoeren?`) && run(() => actions.crash())}>⚡ Marktcrash (${s2.crashDrop}%)</button>
+    </div>${note}</section>
+    <section class="card"><div class="row between"><h2>Drankjes</h2><button class="primary" onClick=${() => setEditing("new")}>Drankje toevoegen</button></div>
+      <div class="scroll"><table><tr><th>Drankje</th><th>Categorie</th><th>Start</th><th>Min</th><th>Max</th><th>Nu</th><th></th></tr>
+      ${drinks.map((d2) => fe`<tr key=${d2.id}><td>${d2.name}</td><td>${d2.category}</td><td>${euro(d2.base)}</td><td>${euro(d2.min)}</td><td>${euro(d2.max)}</td><td><b>${euro(d2.price)}</b></td>
+        <td><button onClick=${() => setEditing(d2)}>Bewerken</button> <button onClick=${() => confirm(`${d2.name} van het bord halen?`) && run(() => actions.removeDrink(d2.id))}>Verwijderen</button></td></tr>`)}</table></div>
+      <details><summary>Drankjes overnemen van de oude site</summary>
+        <p class="muted">Meld je aan op de oude site, open daar <code>/api/drinks</code> in dezelfde browser, kopieer alles en plak het hier.</p>
+        <textarea rows="5" value=${json} onInput=${(e2) => setJson(e2.target.value)}></textarea>
+        <button disabled=${busy || !json.trim()} onClick=${async () => {
+    if (await run(() => actions.importDrinks(parseImport(json)))) setJson("");
+  }}>Importeren</button></details>
+    </section>
+    <section class="card"><h2>Categorieën</h2><form class="row wrap" onSubmit=${async (e2) => {
+    e2.preventDefault();
+    const form = e2.target;
+    if (await cats.run(() => actions.addCategory(formValues(e2).category))) form.reset();
+  }}>
+      <input name="category" placeholder="Nieuwe categorie" aria-label="Nieuwe categorie" maxlength="30" required/><button class="primary" disabled=${cats.busy}>Toevoegen</button></form><div class="row wrap">
+      ${categoriesOf(market).map((c2) => fe`<button key=${c2} disabled=${cats.busy} aria-label=${`Categorie ${c2} verwijderen`} onClick=${() => confirm(`Categorie "${c2}" verwijderen?`) && cats.run(() => actions.removeCategory(c2))}>${c2} ✕</button>`)}</div>${cats.note}</section>
+    <form class="card" onSubmit=${saveSettings2} key=${JSON.stringify(s2)}><h2>Hoe snel bewegen de prijzen?</h2><p class="muted">Indexpunten: 100 = de startprijs.</p><div class="fields">
+      <label>Stijging per verkocht drankje<input name="increase" defaultValue=${s2.increase / 1e3}/></label>
+      <label>Daling, verdeeld over de rest<input name="negTotal" defaultValue=${s2.negTotal / 1e3}/></label>
+      <label>Maximale stijging per bestelregel<input name="maxMove" defaultValue=${s2.maxMove / 1e3}/></label>
+      <label>Daling bij een crash (%)<input name="crashDrop" type="number" min="1" max="90" defaultValue=${s2.crashDrop}/></label>
+      <label>Duur crashmelding (seconden)<input name="crashSeconds" type="number" min="5" max="600" defaultValue=${s2.crashSeconds}/></label>
+      <label>Duur van de bel bij een crash (seconden)<input name="soundSeconds" type="number" min="1" max="120" defaultValue=${s2.soundSeconds ?? 5}/></label>
+    </div><button disabled=${busy}>Instellingen opslaan</button></form>
+    ${editing && fe`<${DrinkForm} drink=${editing === "new" ? null : editing} actions=${actions} categories=${categoriesOf(market)} close=${() => setEditing(null)}/>`}`;
+}
+function useList(store, names) {
+  const [data, setData] = G(null), [error, setError] = G(""), [n2, setN] = G(0);
+  J(() => {
+    let alive = true;
+    Promise.all(names.map((x2) => store.list(x2))).then((r2) => alive && (setData(r2), setError(""))).catch((e2) => alive && setError(e2.message));
+    return () => {
+      alive = false;
+    };
+  }, [n2, names.join()]);
+  return { data, error, reload: () => setN(n2 + 1) };
+}
+var rows = (orders, events) => orders.flatMap((o2) => o2.lines.map((l2) => [
+  time(o2.at),
+  events.find((e2) => e2.id === o2.eventId)?.name ?? o2.eventId,
+  l2.name,
+  l2.category,
+  l2.qty,
+  fromCents(l2.unitCents),
+  fromCents(l2.qty * l2.unitCents),
+  o2.reversedAt ? "teruggedraaid" : "",
+  o2.by
+]));
+function Archive({ store, actions, drinks, tab }) {
+  const names = tab === "koersen" ? ["events", "log"] : tab === "crashes" ? ["events", "crashes"] : ["events", "orders"];
+  const { data, error, reload } = useList(store, names);
+  const [eventId, setEventId] = G("");
+  const { busy, run, note } = useAction();
+  const wipe = () => {
+    if (prompt("Alle verkopen van alle avonden definitief wissen? Dit kan niet ongedaan gemaakt worden. Typ WIS om te bevestigen.")?.trim().toUpperCase() !== "WIS") return;
+    run(async () => {
+      await actions.wipeSales();
+      reload();
+    });
+  };
+  if (error) return fe`<p class="error">${error} <button onClick=${reload}>Opnieuw</button></p>`;
+  if (!data || data.length !== 2) return fe`<p>Laden…</p>`;
+  const events = [...data[0]].sort((a2, b2) => b2.start - a2.start);
+  const items = data[1].filter((x2) => !eventId || x2.eventId === eventId).sort((a2, b2) => b2.at - a2.at);
+  const exportCsv = (list) => download("verkopen.csv", toCsv([["Tijd", "Avond", "Drankje", "Categorie", "Aantal", "Prijs", "Totaal", "Status", "Door"], ...rows(list, events)]));
+  const wipeLog = () => confirm("Alle koerswijzigingen van alle avonden definitief wissen?") && run(async () => {
+    await actions.wipeLog();
+    reload();
+  });
+  const toolbar = fe`<div class="row wrap">${tab !== "avonden" && fe`<select value=${eventId} onChange=${(e2) => setEventId(e2.target.value)}><option value="">Alle avonden</option>${events.map((e2) => fe`<option value=${e2.id}>${e2.name}</option>`)}</select>`}
+    <button onClick=${reload}>Verversen</button>${tab === "verkopen" && fe`<button onClick=${() => exportCsv(items)}>CSV exporteren</button><button class="danger" disabled=${busy} onClick=${wipe}>${busy ? "Wissen…" : "Alle verkopen wissen"}</button>`}${tab === "koersen" && fe`<button class="danger" disabled=${busy} onClick=${wipeLog}>${busy ? "Wissen…" : "Alle koerswijzigingen wissen"}</button>`}</div>${note}`;
+  let body;
+  if (tab === "verkopen") body = fe`<table><tr><th>Tijd</th><th>Bestelling</th><th>Totaal</th><th>Door</th></tr>${items.slice(0, 300).map((o2) => fe`<tr class=${o2.reversedAt ? "reversed" : ""}>
+    <td>${time(o2.at)}</td><td>${o2.lines.map((l2) => `${l2.qty}× ${l2.name} (${euro(l2.unitCents)})`).join(", ")}${o2.reversedAt ? " · teruggedraaid" : ""}</td><td>${euro(o2.total)}</td><td>${o2.by}</td></tr>`)}</table>`;
+  if (tab === "koersen") body = fe`<table><tr><th>Tijd</th><th>Reden</th><th>Wijzigingen</th></tr>${items.slice(0, 300).map((x2) => fe`<tr><td>${time(x2.at)}</td><td>${x2.reason}</td><td>${x2.changes.map((c2) => `${c2.name}: ${euro(c2.from)} → ${euro(c2.to)}`).join(", ")}</td></tr>`)}</table>
+    <p class="muted">Prijswijzigingen door verkopen staan bij elke bestelling in de CSV en bij Verkopen.</p>`;
+  if (tab === "crashes") body = fe`<table><tr><th>Tijd</th><th>Daling</th><th>Prijzen</th><th>Door</th></tr>${items.map((c2) => fe`<tr><td>${time(c2.at)}</td><td>${c2.pct}%</td><td>${c2.changes.map((x2) => `${x2.name}: ${euro(x2.from)} → ${euro(x2.to)}`).join(", ")}</td><td>${c2.by}</td></tr>`)}</table>`;
+  if (tab === "statistieken") {
+    const st = statistics(items, drinks), top = Math.max(1, ...st.perDrink.map((d2) => d2.revenue));
+    body = fe`<div class="kpis"><div><span>Verkocht</span><b>${st.sales}</b></div><div><span>Omzet</span><b>${euro(st.revenue)}</b></div><div><span>Gemiddelde prijs</span><b>${euro(st.average)}</b></div><div><span>${st.result < 0 ? "Verlies" : "Winst"} t.o.v. startprijs</span><b>${signed(st.result)}</b></div></div>
+      <p class="muted">Per verkocht drankje: betaalde prijs min startprijs. De aankoopprijs zit hier niet in.</p>
+      <table><tr><th>Drankje</th><th>Aantal</th><th>Omzet</th><th></th><th>Laagste</th><th>Hoogste</th><th>Winst/verlies</th></tr>${st.perDrink.map((d2) => fe`<tr><td>${d2.name}</td><td>${d2.sales}</td><td>${euro(d2.revenue)}</td>
+      <td class="barcell"><i style=${{ width: `${d2.revenue / top * 100}%` }}></i></td><td>${euro(d2.low)}</td><td>${euro(d2.high)}</td><td>${signed(d2.result)}</td></tr>`)}</table>`;
+  }
+  if (tab === "avonden") body = fe`<table><tr><th>Avond</th><th>Einde</th><th>Verkocht</th><th>Omzet</th><th>Winst/verlies</th><th></th></tr>${events.map((e2) => {
+    const list = data[1].filter((o2) => o2.eventId === e2.id), st = statistics(list, drinks);
+    return fe`<tr><td>${e2.name}</td><td>${e2.end ? time(e2.end) : "loopt nog"}</td><td>${st.sales}</td><td>${euro(st.revenue)}</td><td>${signed(st.result)}</td><td><button onClick=${() => exportCsv(list)}>CSV</button></td></tr>`;
+  })}</table>`;
+  return fe`<section class="card">${toolbar}<div class="scroll">${body}</div></section>`;
+}
+function Users({ store }) {
+  const { data, error, reload } = useList(store, ["staff"]);
+  const { busy, run, note } = useAction();
+  const me = store.user().email;
+  const save = (email, role) => run(async () => {
+    await (role ? store.setDoc(`staff/${email}`, { role }) : store.deleteDoc(`staff/${email}`));
+    reload();
+  });
+  return fe`<section class="card"><h2>Wie mag wat?</h2><p class="muted">Voeg het e-mailadres toe (Gmail, Outlook, …). Die persoon meldt zich daarna zelf aan op de site; vanuit dit scherm wordt geen uitnodiging verstuurd.</p>
+    <form class="row wrap" onSubmit=${async (e2) => {
+    e2.preventDefault();
+    const form = e2.target, f2 = formValues(e2), email = f2.email.trim().toLowerCase();
+    if (email === me) return;
+    if (await save(email, f2.role)) form.reset();
+  }}>
+      <input type="email" name="email" placeholder="naam@outlook.com" required/><select name="role"><option value="bar">Barvrijwilliger</option><option value="admin">Beheerder</option></select><button class="primary" disabled=${busy}>Toevoegen</button></form>
+    ${note}${error && fe`<p class="error">${error}</p>`}
+    <table><tr><th>E-mailadres</th><th>Rol</th><th></th></tr>${data?.[0]?.map((u2) => fe`<tr><td>${u2.id}</td><td>${u2.role === "admin" ? "Beheerder" : "Barvrijwilliger"}</td>
+      <td>${u2.id !== me && fe`<button onClick=${() => confirm(`Toegang van ${u2.id} intrekken?`) && save(u2.id, null)}>Verwijderen</button>`}</td></tr>`)}</table></section>`;
+}
+var TABS = [["overzicht", "Overzicht"], ["verkopen", "Verkopen"], ["koersen", "Koerswijzigingen"], ["statistieken", "Statistieken"], ["avonden", "Avonden"], ["crashes", "Crashes"], ["gebruikers", "Gebruikers"]];
+function Admin({ market, actions, store }) {
+  const [tab, setTab] = G("overzicht");
+  return fe`<main><p class="eyebrow">Beheeromgeving</p><h1>Beheer de zaal</h1>
+    <div class="tabs">${TABS.map(([k2, label]) => fe`<button class=${tab === k2 ? "active" : ""} onClick=${() => setTab(k2)}>${label}</button>`)}</div>
+    ${tab === "overzicht" ? fe`<${Overview} market=${market} actions=${actions}/>` : tab === "gebruikers" ? fe`<${Users} store=${store}/>` : fe`<${Archive} key=${tab} store=${store} actions=${actions} drinks=${market.drinks} tab=${tab}/>`}
+  </main>`;
+}
+
+// js/sound.js
+var ctx = null;
+function unlock() {
+  const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Audio) return null;
+  ctx ??= new Audio();
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function strike(audio) {
+  const rate = audio.sampleRate, buffer = audio.createBuffer(1, Math.round(rate * 1.4), rate), data = buffer.getChannelData(0);
+  const partials = [[620, 0.5, 0.5], [1240, 0.9, 0.42], [1495, 0.7, 0.34], [1870, 0.6, 0.28], [2790, 0.45, 0.18], [3310, 0.35, 0.14], [4180, 0.25, 0.09]];
+  for (const [freq, amp, decay] of partials) {
+    const step = 2 * Math.PI * freq / rate;
+    for (let i2 = 0; i2 < data.length; i2++) data[i2] += amp * Math.sin(step * i2) * Math.exp(-i2 / (rate * decay));
+  }
+  let peak = 0;
+  for (let i2 = 0; i2 < data.length; i2++) {
+    data[i2] *= Math.min(1, i2 / (rate * 2e-3));
+    peak = Math.max(peak, Math.abs(data[i2]));
+  }
+  for (let i2 = 0; i2 < data.length; i2++) data[i2] /= peak;
+  return buffer;
+}
+function ring(audio, seconds, recording2 = null) {
+  const start = audio.currentTime + 0.02, end = start + seconds;
+  const out = audio.createGain(), nodes = [];
+  out.gain.value = recording2 ? 1 : 0.3;
+  out.connect(audio.destination);
+  const play = (buffer, at, loop) => {
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = loop;
+    source.connect(out);
+    source.start(at);
+    if (loop) source.stop(end);
+    nodes.push(source);
+  };
+  if (recording2) play(recording2, start, true);
+  else {
+    const hit = strike(audio);
+    for (let i2 = 0, t2 = start; t2 < end; i2++, t2 += i2 % 2 ? 0.105 : 0.115) play(hit, t2, false);
+  }
+  return () => {
+    nodes.forEach((n2) => {
+      try {
+        n2.stop();
+      } catch {
+      }
+    });
+    out.disconnect();
+  };
+}
+var recording;
+var loadRecording = (audio) => recording ??= fetch("bel.mp3").then((r2) => r2.ok ? r2.arrayBuffer() : null).then((data) => data && audio.decodeAudioData(data)).catch(() => null);
+function playRing(seconds) {
+  const audio = unlock();
+  if (!audio) return () => {
+  };
+  let stop = null, cancelled = false;
+  loadRecording(audio).then((file) => {
+    if (!cancelled) stop = ring(audio, seconds, file);
+  });
+  return () => {
+    cancelled = true;
+    stop?.();
+  };
+}
+var KEY = "kalf-geluid";
+var saved = () => {
+  try {
+    return localStorage.getItem(KEY) === "aan";
+  } catch {
+    return false;
+  }
+};
+function useCrashSound(crash2, seconds) {
+  const [on, setOn] = G(saved), played = Q(null);
+  J(() => {
+    if (!on) return;
+    addEventListener("pointerdown", unlock);
+    return () => removeEventListener("pointerdown", unlock);
+  }, [on]);
+  J(() => {
+    if (!on || !crash2 || crash2.until <= Date.now() || played.current === crash2.until) return;
+    played.current = crash2.until;
+    return playRing(seconds);
+  }, [on, crash2?.until]);
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    try {
+      localStorage.setItem(KEY, next ? "aan" : "uit");
+    } catch {
+    }
+    if (next) {
+      unlock();
+      playRing(2);
+    }
+  };
+  return [on, toggle];
+}
+
+// js/app.js
+function useNow() {
+  const [now, setNow] = G(Date.now());
+  J(() => {
+    const t2 = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t2);
+  }, []);
+  return now;
+}
+function Market({ market }) {
+  const [view, setView] = G("kaarten");
+  const drinks = activeDrinks(market);
+  return fe`<main>
+    <div class="head"><div><p class="eyebrow">Jeugdhuis 't Kalf · live</p><h1>Beurscafé</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
+      <div class="tabs">${["kaarten", "grafiek"].map((v2) => fe`<button class=${view === v2 ? "active" : ""} onClick=${() => setView(v2)}>${v2[0].toUpperCase() + v2.slice(1)}</button>`)}</div></div>
+    ${!drinks.length ? fe`<p class="card">Er staan nog geen drankjes op het bord.</p>` : view === "grafiek" ? fe`<${Chart} moves=${market.moves} drinks=${drinks}/>` : fe`<div class="board">${drinks.map((d2) => fe`<article class="card tile" key=${d2.id}>
+          <span class="cat">${d2.category}</span><h2>${d2.name}</h2>
+          <strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></article>`)}</div>`}
+  </main>`;
+}
+function Bar({ market, actions }) {
+  const [cart, setCart] = G({}), [receipt, setReceipt] = G("");
+  const order = Q(null);
+  const { busy, run, note } = useAction();
+  const drinks = activeDrinks(market), lines = drinks.filter((d2) => cart[d2.id]);
+  const total = lines.reduce((t2, d2) => t2 + d2.price * cart[d2.id], 0);
+  const count = lines.reduce((t2, d2) => t2 + cart[d2.id], 0);
+  const result = eveningResult(market), orderResult = lines.reduce((t2, d2) => t2 + (d2.price - d2.base) * cart[d2.id], 0);
+  const add = (id, n2) => {
+    order.current = null;
+    setReceipt("");
+    setCart((c2) => ({ ...c2, [id]: Math.max(0, (c2[id] || 0) + n2) }));
+  };
+  const confirmSale = () => run(async () => {
+    order.current ??= crypto.randomUUID();
+    const res = await actions.sell(lines.map((d2) => ({ drinkId: d2.id, qty: cart[d2.id] })), order.current);
+    setReceipt(res.replayed ? "Deze bestelling was al geregistreerd." : `Verkocht: ${euro(res.total)}`);
+    order.current = null;
+    setCart({});
+  });
+  return fe`<main>
+    <div class="head"><div><p class="eyebrow">Barterminal</p><h1>Bestelling</h1><p class=${`status ${market.status}`}>${STATUS[market.status]}</p></div>
+      <div class="card result"><span class="muted">${result < 0 ? "Verlies" : "Winst"} deze avond</span><b>${signed(result)}</b></div></div>
+    <div class="bar-grid">
+      <div class="board small">${drinks.map((d2) => fe`<button class="card tile" key=${d2.id} disabled=${market.status !== "live"} onClick=${() => add(d2.id, 1)}>
+        <h2>${d2.name}</h2><strong class="price">${euro(d2.price)}</strong><${Delta} d=${d2}/></button>`)}</div>
+      <aside class="card order">
+        ${lines.length ? lines.map((d2) => fe`<div class="line" key=${d2.id}><span>${d2.name}</span>
+          <button aria-label=${`Eén ${d2.name} minder`} onClick=${() => add(d2.id, -1)}>−</button><b>${cart[d2.id]}</b>
+          <button aria-label=${`Eén ${d2.name} meer`} onClick=${() => add(d2.id, 1)}>+</button><span>${euro(d2.price * cart[d2.id])}</span></div>`) : fe`<p class="muted">Tik op een drankje.</p>`}
+        ${lines.length > 0 && fe`<p class="muted">Deze bestelling t.o.v. startprijs: ${signed(orderResult)}</p>`}
+        ${note}${receipt && fe`<p class="ok" role="status">${receipt}</p>`}
+        <button class="primary big" disabled=${busy || !count || count > 100 || market.status !== "live"} onClick=${confirmSale}>${busy ? "Bezig…" : `Verkoop bevestigen · ${euro(total)}`}</button>
+        <div class="row"><button disabled=${!count} onClick=${() => {
+    order.current = null;
+    setCart({});
+  }}>Leegmaken</button>
+          <button disabled=${busy || !canUndo(market)} onClick=${() => confirm("De laatste bestelling volledig ongedaan maken?") && run(async () => {
+    await actions.undo();
+    setReceipt("Laatste bestelling ongedaan gemaakt.");
+  })}>Laatste ongedaan maken</button></div>
+      </aside>
+    </div>
+  </main>`;
+}
+function SignIn({ store }) {
+  const { busy, run, note } = useAction();
+  const [info, setInfo] = G("");
+  const form = Q(null);
+  const values = () => Object.fromEntries(new FormData(form.current));
+  const act = (fn, message = "") => {
+    setInfo("");
+    run(async () => {
+      await fn();
+      setInfo(message);
+    });
+  };
+  return fe`<main><div class="card narrow">
+    <h2>Aanmelden</h2>
+    <button class="primary big" disabled=${busy} onClick=${() => act(() => store.signIn())}>Aanmelden met Google</button>
+    <p class="muted">Of met e-mail (Outlook, Hotmail, school, …)</p>
+    <form class="stack" ref=${form} onSubmit=${(e2) => {
+    e2.preventDefault();
+    const f2 = values();
+    act(() => store.signInEmail(f2.email.trim(), f2.password));
+  }}>
+      <label>E-mailadres<input type="email" name="email" autocomplete="email" required/></label>
+      <label>Wachtwoord<input type="password" name="password" autocomplete="current-password" minlength="6" required/></label>
+      <button class="primary" disabled=${busy}>Aanmelden</button>
+      <button type="button" disabled=${busy} onClick=${() => {
+    if (!form.current.reportValidity()) return;
+    const f2 = values();
+    act(() => store.register(f2.email.trim(), f2.password));
+  }}>Eerste keer? Account aanmaken</button>
+      <button type="button" disabled=${busy} onClick=${() => {
+    const email = values().email.trim();
+    if (!email) return setInfo("Vul eerst je e-mailadres in.");
+    act(() => store.resetPassword(email), "Als dit adres een account heeft, krijg je een mail om je wachtwoord te kiezen.");
+  }}>Wachtwoord vergeten</button>
+    </form>
+    ${note}${info && fe`<p class="ok" role="status">${info}</p>`}
+  </div></main>`;
+}
+function Gate({ store, user, need, children }) {
+  const { busy, run, note } = useAction();
+  if (user === void 0) return fe`<main><p>Laden…</p></main>`;
+  if (!user) return fe`<${SignIn} store=${store}/>`;
+  if (need.includes(user.role)) return children;
+  return fe`<main><div class="card narrow">
+    <h2>${user.unverified ? "Bevestig je e-mailadres" : "Geen toegang"}</h2>
+    <p>${user.unverified ? `We hebben een mail gestuurd naar ${user.email}. Klik op de link (kijk ook bij ongewenste mail) en kom dan terug.` : `${user.email} heeft hiervoor geen rechten. Vraag een beheerder om je toe te voegen.`}</p>
+    ${note}<div class="row wrap">
+      ${user.unverified && fe`<button class="primary" disabled=${busy} onClick=${() => run(() => store.checkVerified())}>Ik heb bevestigd</button>
+        <button disabled=${busy} onClick=${() => run(() => store.resendVerification())}>Mail opnieuw sturen</button>`}
+      <button disabled=${busy} onClick=${() => store.signOut()}>Ander account</button></div>
+  </div></main>`;
+}
+function App({ store }) {
+  const [route, setRoute] = G(location.hash.slice(2)), [user, setUser] = G(void 0);
+  const [market, setMarket] = G(null), [failed, setFailed] = G("");
+  const [actions] = G(() => createActions(store));
+  const now = useNow();
+  J(() => {
+    const f2 = () => setRoute(location.hash.slice(2));
+    addEventListener("hashchange", f2);
+    return () => removeEventListener("hashchange", f2);
+  }, []);
+  J(() => store.onUser(setUser), []);
+  J(() => store.watch("kalf/market", (m2) => {
+    setMarket({ ...emptyMarket(), ...m2 });
+    setFailed("");
+  }, (e2) => setFailed(errorText(e2))), []);
+  const crash2 = market?.crash && market.crash.until > now ? market.crash : null;
+  const [sound, toggleSound] = useCrashSound(market?.crash, market?.settings.soundSeconds ?? 5);
+  return fe`
+    <nav><a class="brand" href="#/">Kalf Beurscafé</a>
+      <a class=${route === "" ? "active" : ""} href="#/">Markt</a><a class=${route === "bar" ? "active" : ""} href="#/bar">Bar</a><a class=${route === "beheer" ? "active" : ""} href="#/beheer">Beheer</a>
+      <button class="link" aria-pressed=${sound} onClick=${toggleSound}>Geluid: ${sound ? "aan" : "uit"}</button>
+      ${user && !store.demo && fe`<button class="link" onClick=${() => store.signOut()}>Afmelden</button>`}</nav>
+    ${store.demo && fe`<div class="banner">Demomodus: niets wordt gedeeld met andere toestellen. Vul <code>config.js</code> in.</div>`}
+    ${failed && fe`<div class="banner bad">${failed}</div>`}
+    ${crash2 && fe`<div class="crash" role="alert"><strong>MARKTCRASH −${crash2.pct}%</strong><span>${crash2.message}</span><b>${Math.ceil((crash2.until - now) / 1e3)}s</b></div>`}
+    ${!market ? fe`<main><p>Markt laden…</p></main>` : route === "bar" ? fe`<${Gate} store=${store} user=${user} need=${["bar", "admin"]}><${Bar} market=${market} actions=${actions}/><//>` : route === "beheer" ? fe`<${Gate} store=${store} user=${user} need=${["admin"]}><${Admin} market=${market} actions=${actions} store=${store}/><//>` : fe`<${Market} market=${market}/>`}`;
+}
+createStore(firebaseConfig).then((store) => {
+  const root = document.getElementById("app");
+  root.textContent = "";
+  M(fe`<${App} store=${store}/>`, root);
+}).catch((e2) => {
+  console.error(e2);
+  document.getElementById("app").textContent = `De site kon niet starten: ${e2.message}`;
+});
+</script>
+</body>
+</html>l="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap">
   <style>
 :root{--bg:#f4f0ea;--ink:#132a2f;--card:#f9f8f5;--line:#dad4c8;--teal:#178567;--coral:#e66a4e;--red:#d23b31;--muted:#60747a}
