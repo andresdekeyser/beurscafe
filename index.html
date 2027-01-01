@@ -420,10 +420,10 @@ async function createStore(config) {
   return config ? firebaseStore(config) : demoStore();
 }
 function demoStore(storage = globalThis.localStorage) {
-  const KEY = "kalf-demo", listeners = /* @__PURE__ */ new Set();
-  const read = () => JSON.parse(storage.getItem(KEY) || "{}");
+  const KEY2 = "kalf-demo", listeners = /* @__PURE__ */ new Set();
+  const read = () => JSON.parse(storage.getItem(KEY2) || "{}");
   const emit = () => listeners.forEach((f2) => f2());
-  globalThis.addEventListener?.("storage", (e2) => e2.key === KEY && emit());
+  globalThis.addEventListener?.("storage", (e2) => e2.key === KEY2 && emit());
   const user = { email: "demo@kalf.local", name: "Demo", role: "admin" };
   let queue = Promise.resolve();
   return {
@@ -458,7 +458,7 @@ function demoStore(storage = globalThis.localStorage) {
         const result = await work({ get: async (p2) => db[p2] ?? null, set: (p2, v2) => {
           writes[p2] = v2;
         } });
-        storage.setItem(KEY, JSON.stringify({ ...read(), ...writes }));
+        storage.setItem(KEY2, JSON.stringify({ ...read(), ...writes }));
         emit();
         return result;
       });
@@ -470,17 +470,17 @@ function demoStore(storage = globalThis.localStorage) {
       return Object.entries(read()).filter(([k2]) => k2.startsWith(`${name}/`)).map(([k2, v2]) => ({ id: k2.slice(name.length + 1), ...v2 }));
     },
     async setDoc(path, value) {
-      storage.setItem(KEY, JSON.stringify({ ...read(), [path]: value }));
+      storage.setItem(KEY2, JSON.stringify({ ...read(), [path]: value }));
     },
     async deleteDoc(path) {
       const db = read();
       delete db[path];
-      storage.setItem(KEY, JSON.stringify(db));
+      storage.setItem(KEY2, JSON.stringify(db));
     },
     async deleteAll(name) {
       const db = read();
       for (const k2 of Object.keys(db)) if (k2.startsWith(`${name}/`)) delete db[k2];
-      storage.setItem(KEY, JSON.stringify(db));
+      storage.setItem(KEY2, JSON.stringify(db));
     }
   };
 }
@@ -1106,6 +1106,66 @@ function Admin({ market, actions, store }) {
   </main>`;
 }
 
+// js/sound.js
+var ctx = null;
+function unlock() {
+  const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Audio) return null;
+  ctx ??= new Audio();
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function playCrash() {
+  const audio = unlock();
+  if (!audio) return;
+  for (let i2 = 0; i2 < 3; i2++) {
+    const t2 = audio.currentTime + i2 * 0.7, osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(900, t2);
+    osc.frequency.exponentialRampToValueAtTime(120, t2 + 0.65);
+    gain.gain.setValueAtTime(1e-4, t2);
+    gain.gain.exponentialRampToValueAtTime(0.4, t2 + 0.03);
+    gain.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.68);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t2);
+    osc.stop(t2 + 0.7);
+  }
+}
+var KEY = "kalf-geluid";
+var saved = () => {
+  try {
+    return localStorage.getItem(KEY) === "aan";
+  } catch {
+    return false;
+  }
+};
+function useCrashSound(crash2) {
+  const [on, setOn] = G(saved), played = Q(null);
+  J(() => {
+    if (!on) return;
+    addEventListener("pointerdown", unlock);
+    return () => removeEventListener("pointerdown", unlock);
+  }, [on]);
+  J(() => {
+    if (!on || !crash2 || played.current === crash2.until) return;
+    played.current = crash2.until;
+    playCrash();
+  }, [on, crash2?.until]);
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    try {
+      localStorage.setItem(KEY, next ? "aan" : "uit");
+    } catch {
+    }
+    if (next) {
+      unlock();
+      if (!crash2) playCrash();
+    }
+  };
+  return [on, toggle];
+}
+
 // js/app.js
 function useNow() {
   const [now, setNow] = G(Date.now());
@@ -1239,9 +1299,11 @@ function App({ store }) {
     setFailed("");
   }, (e2) => setFailed(errorText(e2))), []);
   const crash2 = market?.crash && market.crash.until > now ? market.crash : null;
+  const [sound, toggleSound] = useCrashSound(crash2);
   return fe`
     <nav><a class="brand" href="#/">Kalf Beurscafé</a>
       <a class=${route === "" ? "active" : ""} href="#/">Markt</a><a class=${route === "bar" ? "active" : ""} href="#/bar">Bar</a><a class=${route === "beheer" ? "active" : ""} href="#/beheer">Beheer</a>
+      <button class="link" aria-pressed=${sound} onClick=${toggleSound}>Geluid: ${sound ? "aan" : "uit"}</button>
       ${user && !store.demo && fe`<button class="link" onClick=${() => store.signOut()}>Afmelden</button>`}</nav>
     ${store.demo && fe`<div class="banner">Demomodus: niets wordt gedeeld met andere toestellen. Vul <code>config.js</code> in.</div>`}
     ${failed && fe`<div class="banner bad">${failed}</div>`}
