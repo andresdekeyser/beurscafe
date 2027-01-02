@@ -503,7 +503,7 @@ function demoStore(storage = globalThis.localStorage) {
       const f2 = () => {
         const all = Object.entries(read()).filter(([k2]) => k2.startsWith("photos/")).map(([k2, v2]) => ({ id: k2.slice(7), ...v2 }));
         const key = onlyShown ? "shownAt" : "at";
-        cb(all.filter((p2) => p2[key]).sort((a2, b2) => b2[key] - a2[key]).slice(0, onlyShown ? 12 : 60));
+        cb(all.filter((p2) => p2[key]).sort((a2, b2) => b2[key] - a2[key]).slice(0, onlyShown ? 3 : 60));
       };
       listeners.add(f2);
       f2();
@@ -596,7 +596,7 @@ async function firebaseStore(config) {
     },
     setDoc: (path, value) => F.setDoc(ref(path), value),
     watchPhotos(onlyShown, cb) {
-      const query = F.query(F.collection(db, "photos"), F.orderBy(onlyShown ? "shownAt" : "at", "desc"), F.limit(onlyShown ? 12 : 60));
+      const query = F.query(F.collection(db, "photos"), F.orderBy(onlyShown ? "shownAt" : "at", "desc"), F.limit(onlyShown ? 3 : 60));
       return F.onSnapshot(query, (s2) => cb(s2.docs.map((d2) => {
         const x2 = d2.data({ serverTimestamps: "estimate" });
         return { id: d2.id, ...x2, at: x2.at?.toMillis?.() ?? x2.at };
@@ -2652,6 +2652,7 @@ var stringToBytes = qrcode.stringToBytes;
 
 // js/cam.js
 var MAX_LENGTH = 19e4;
+var WAIT = 11;
 function grab(video) {
   const canvas = document.createElement("canvas");
   for (let side = 960; ; side = Math.round(side * 0.8)) {
@@ -2667,6 +2668,13 @@ function PhotoPage({ store }) {
   const [open, setOpen] = G(null), [facing, setFacing] = G("environment");
   const [shot, setShot] = G(null), [sent, setSent] = G(false), [ready, setReady] = G(false), [camError, setCamError] = G("");
   const video = Q(null);
+  const [wait, setWait] = G(0);
+  J(() => {
+    if (wait > 0) {
+      const t2 = setTimeout(() => setWait(wait - 1), 1e3);
+      return () => clearTimeout(t2);
+    }
+  }, [wait]);
   const { busy, error, run } = useAction();
   J(() => store.watch("kalf/cam", (c2) => setOpen(!!c2?.open), () => setOpen(false)), []);
   const filming = open && !shot && !sent;
@@ -2690,14 +2698,15 @@ function PhotoPage({ store }) {
     try {
       await store.sendPhoto(shot);
     } catch (e2) {
-      if (e2?.code === "permission-denied") throw new Error("Insturen kan nu niet. Wacht een minuut, of vraag aan de bar of de avond al bezig is.");
+      if (e2?.code === "permission-denied") throw new Error("Insturen kan nu niet. Wacht 10 seconden en probeer opnieuw, of vraag aan de bar of de avond al bezig is.");
       throw e2;
     }
     setShot(null);
     setSent(true);
+    setWait(WAIT);
   });
   return fe`<main class="photo-page"><h1>KALF CAM</h1>
-    ${open === null ? fe`<p>Laden…</p>` : !open ? fe`<p class="card">KALF CAM staat nu uit.</p>` : sent ? fe`<div class="card"><p class="ok">Foto verstuurd! Ze verschijnt op het grote scherm.</p><button class="primary big" onClick=${() => setSent(false)}>Nog een foto</button></div>` : shot ? fe`<img src=${shot} alt="Jouw foto"/>${error && fe`<p class="error" role="alert">${error}</p>`}
+    ${open === null ? fe`<p>Laden…</p>` : !open ? fe`<p class="card">KALF CAM staat nu uit.</p>` : sent ? fe`<div class="card"><p class="ok">Foto verstuurd! Ze verschijnt op het grote scherm.</p><button class="primary big" disabled=${wait > 0} onClick=${() => setSent(false)}>${wait > 0 ? `Nog een foto over ${wait} s` : "Nog een foto"}</button></div>` : shot ? fe`<img src=${shot} alt="Jouw foto"/>${error && fe`<p class="error" role="alert">${error}</p>`}
           <button class="primary big" disabled=${busy} onClick=${send}>${busy ? "Versturen…" : "Versturen"}</button><button disabled=${busy} onClick=${() => setShot(null)}>Opnieuw</button>` : fe`${camError ? fe`<p class="error" role="alert">${camError}</p>` : fe`<video ref=${video} autoplay playsinline muted onPlaying=${() => setReady(true)}></video>`}
           <button class="primary big" disabled=${!ready || !!camError} onClick=${() => setShot(grab(video.current))}>Foto nemen</button>
           <button onClick=${() => setFacing(facing === "user" ? "environment" : "user")}>Draai camera</button>`}
