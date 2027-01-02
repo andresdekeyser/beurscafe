@@ -2718,6 +2718,13 @@ function PhotoPage({ store }) {
       stream?.getTracks().forEach((t2) => t2.stop());
     };
   }, [filming, facing]);
+  J(() => {
+    if (!ready || !filming) return;
+    const look = () => setTorch(!!video.current?.srcObject?.getVideoTracks()[0]?.getCapabilities?.().torch);
+    look();
+    const timers = [300, 1e3, 2500].map((ms) => setTimeout(look, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [ready, filming, facing]);
   const canFlash = facing === "user" || torch;
   const take = async () => {
     setTaking(true);
@@ -2744,7 +2751,6 @@ function PhotoPage({ store }) {
     ${open === null ? fe`<p>Laden…</p>` : !open ? fe`<p class="card">KALF CAM staat nu uit.</p>` : sent ? fe`<div class="card"><p class="ok">Foto verstuurd! Ze verschijnt op het grote scherm.</p><button class="primary big" disabled=${wait > 0} onClick=${() => setSent(false)}>${wait > 0 ? `Nog een foto over ${wait} s` : "Nog een foto"}</button></div>` : shot ? fe`<img src=${shot} alt="Jouw foto"/>${error && fe`<p class="error" role="alert">${error}</p>`}
           <button class="primary big" disabled=${busy} onClick=${send}>${busy ? "Versturen…" : "Versturen"}</button><button disabled=${busy} onClick=${() => setShot(null)}>Opnieuw</button>` : fe`${camError ? fe`<p class="error" role="alert">${camError}</p>` : fe`<video ref=${video} autoplay playsinline muted onPlaying=${() => {
     setReady(true);
-    setTorch(!!video.current.srcObject?.getVideoTracks()[0]?.getCapabilities?.().torch);
   }}></video>`}
           <button class="primary big" disabled=${!ready || !!camError || taking} onClick=${take}>${taking ? "Even stilhouden…" : "Foto nemen"}</button>
           <button aria-pressed=${flash && canFlash} disabled=${!canFlash || taking} onClick=${() => setFlash(!flash)}>${canFlash ? `Flits: ${flash ? "aan" : "uit"}` : "Flits niet beschikbaar op deze gsm"}</button>
