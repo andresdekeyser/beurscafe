@@ -67,6 +67,7 @@ svg{width:100%;height:auto}svg text{font:11px 'DM Mono',monospace;fill:var(--mut
 .tv-cam figure{margin:0;align-self:end;text-align:center;font-size:max(13px,1.8vh)}.tv-cam figure img{width:max(130px,22vh);border-radius:10px;display:block}
 .photo-page{max-width:520px;display:flex;flex-direction:column;gap:10px;text-align:center}.photo-page video,.photo-page>img{width:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:16px}.photo-page button.big{margin:0}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.photos figure{margin:0}.photos img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border-radius:10px}.photos figcaption{font-size:13px;color:var(--muted);margin:4px 0}
+.screen-flash{position:fixed;inset:0;background:#fff;z-index:20}
 @media(orientation:portrait){.tv{height:auto;min-height:100vh}.tv-main{grid-template-columns:1fr}.tv-board{grid-auto-rows:18vh;grid-template-rows:none!important}}
 @media(max-width:760px){.bar-grid{grid-template-columns:1fr}.order{position:static}}
 </style>
@@ -2664,10 +2665,32 @@ function grab(video) {
     if (data.length <= MAX_LENGTH || side < 300) return data;
   }
 }
+var pause = (ms) => new Promise((done) => setTimeout(done, ms));
+async function grabWithFlash(video, facing, whiteScreen) {
+  const track = video.srcObject?.getVideoTracks()[0];
+  if (facing === "user") {
+    whiteScreen(true);
+    try {
+      await pause(500);
+      return grab(video);
+    } finally {
+      whiteScreen(false);
+    }
+  }
+  await track.applyConstraints({ advanced: [{ torch: true }] });
+  try {
+    await pause(700);
+    return grab(video);
+  } finally {
+    await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {
+    });
+  }
+}
 function PhotoPage({ store }) {
   const [open, setOpen] = G(null), [facing, setFacing] = G("environment");
   const [shot, setShot] = G(null), [sent, setSent] = G(false), [ready, setReady] = G(false), [camError, setCamError] = G("");
   const video = Q(null);
+  const [flash, setFlash] = G(false), [torch, setTorch] = G(false), [white, setWhite] = G(false), [taking, setTaking] = G(false);
   const [wait, setWait] = G(0);
   J(() => {
     if (wait > 0) {
@@ -2683,6 +2706,7 @@ function PhotoPage({ store }) {
     let stream = null, left = false;
     setReady(false);
     setCamError("");
+    setTorch(false);
     const media = navigator.mediaDevices?.getUserMedia({ video: { facingMode: facing }, audio: false }) ?? Promise.reject(new Error("geen camera"));
     media.then((s2) => {
       if (left) return s2.getTracks().forEach((t2) => t2.stop());
@@ -2694,6 +2718,17 @@ function PhotoPage({ store }) {
       stream?.getTracks().forEach((t2) => t2.stop());
     };
   }, [filming, facing]);
+  const canFlash = facing === "user" || torch;
+  const take = async () => {
+    setTaking(true);
+    try {
+      setShot(flash && canFlash ? await grabWithFlash(video.current, facing, setWhite) : grab(video.current));
+    } catch {
+      setShot(grab(video.current));
+    } finally {
+      setTaking(false);
+    }
+  };
   const send = () => run(async () => {
     try {
       await store.sendPhoto(shot);
@@ -2705,11 +2740,15 @@ function PhotoPage({ store }) {
     setSent(true);
     setWait(WAIT);
   });
-  return fe`<main class="photo-page"><h1>KALF CAM</h1>
+  return fe`<main class="photo-page">${white && fe`<div class="screen-flash"></div>`}<h1>KALF CAM</h1>
     ${open === null ? fe`<p>Laden…</p>` : !open ? fe`<p class="card">KALF CAM staat nu uit.</p>` : sent ? fe`<div class="card"><p class="ok">Foto verstuurd! Ze verschijnt op het grote scherm.</p><button class="primary big" disabled=${wait > 0} onClick=${() => setSent(false)}>${wait > 0 ? `Nog een foto over ${wait} s` : "Nog een foto"}</button></div>` : shot ? fe`<img src=${shot} alt="Jouw foto"/>${error && fe`<p class="error" role="alert">${error}</p>`}
-          <button class="primary big" disabled=${busy} onClick=${send}>${busy ? "Versturen…" : "Versturen"}</button><button disabled=${busy} onClick=${() => setShot(null)}>Opnieuw</button>` : fe`${camError ? fe`<p class="error" role="alert">${camError}</p>` : fe`<video ref=${video} autoplay playsinline muted onPlaying=${() => setReady(true)}></video>`}
-          <button class="primary big" disabled=${!ready || !!camError} onClick=${() => setShot(grab(video.current))}>Foto nemen</button>
-          <button onClick=${() => setFacing(facing === "user" ? "environment" : "user")}>Draai camera</button>`}
+          <button class="primary big" disabled=${busy} onClick=${send}>${busy ? "Versturen…" : "Versturen"}</button><button disabled=${busy} onClick=${() => setShot(null)}>Opnieuw</button>` : fe`${camError ? fe`<p class="error" role="alert">${camError}</p>` : fe`<video ref=${video} autoplay playsinline muted onPlaying=${() => {
+    setReady(true);
+    setTorch(!!video.current.srcObject?.getVideoTracks()[0]?.getCapabilities?.().torch);
+  }}></video>`}
+          <button class="primary big" disabled=${!ready || !!camError || taking} onClick=${take}>${taking ? "Even stilhouden…" : "Foto nemen"}</button>
+          <button aria-pressed=${flash && canFlash} disabled=${!canFlash || taking} onClick=${() => setFlash(!flash)}>${canFlash ? `Flits: ${flash ? "aan" : "uit"}` : "Flits niet beschikbaar op deze gsm"}</button>
+          <button disabled=${taking} onClick=${() => setFacing(facing === "user" ? "environment" : "user")}>Draai camera</button>`}
   </main>`;
 }
 function qrImage() {
